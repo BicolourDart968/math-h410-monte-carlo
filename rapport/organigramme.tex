@@ -1,0 +1,75 @@
+% Organigramme du code (TikZ). Inclus par rapport.tex.
+% Trois styles : ecrit par M. Ribant (blanc), ecrit avec l'IA (orange),
+% ecrit par M. Ribant puis debogue avec l'IA (bord tirete epais).
+\begin{tikzpicture}[
+  node distance=2.6mm and 6mm,
+  base/.style={draw, rounded corners=1.5pt, align=center, font=\footnotesize,
+               inner sep=2.2pt, minimum height=6mm, text width=#1},
+  base/.default=66mm,
+  moi/.style={base=#1, fill=white, line width=0.5pt},
+  moi/.default=66mm,
+  ia/.style={base=#1, fill=aicol, line width=0.5pt},
+  ia/.default=66mm,
+  debug/.style={base=#1, fill=white, line width=1.1pt, dash pattern=on 2.5pt off 1.2pt},
+  debug/.default=66mm,
+  dec/.style={base=#1, fill=white, line width=0.5pt, chamfered rectangle, chamfered rectangle xsep=2pt},
+  dec/.default=40mm,
+  fl/.style={-{Stealth[length=1.6mm]}, line width=0.45pt},
+  lab/.style={font=\scriptsize, inner sep=1pt}
+]
+% ---------------------------------------------------------------- colonne principale
+\node[moi] (args) {\texttt{main(r, [a])}: sphere radius, analogue flag\\(\texttt{a} $\Rightarrow$ all importances $=1$)};
+\node[moi, below=of args] (mat) {\texttt{init\_materiaux}: number densities from $\rho$, $N_A$, abundances};
+\node[moi, below=of mat] (xs) {\texttt{charge\_tout}: read ENDF/B-VIII.0 tables (MT 2, 102, 4, 107)};
+\node[ia, below=of xs] (idx) {\texttt{construit\_index}: $\ln E$ index (8192 bins) for fast interpolation};
+\node[ia, below=of idx] (act) {\texttt{charge\_activation}: Fe54/Fe58/Fe56 tables (JANIS download)};
+\node[moi, below=of act] (cdf) {source CDF: trapezoidal integration of $\chi(E)$ on 3000 points, normalised};
+\node[moi, below=of cdf] (omp) {OpenMP loop over $N=10^7$ histories\\one xoshiro256** stream per thread (\texttt{unif\_init})};
+\node[moi, below=of omp] (src) {\textbf{Alg.~1} sample source $(E,\theta)$, $W=1$, push on stack};
+\node[moi, below=of src] (pop) {pop neutron, $\tau=-\ln\xi$};
+\node[debug, below=of pop] (geo) {\texttt{region}, \texttt{prochaine\_coupure}: region and distance $d$ to next boundary};
+\node[dec, below=of geo] (med) {material in region?};
+\node[moi, below=of med] (fly) {\textbf{Alg.~2} $s=\tau/\Sigma_t$; if $d<s$: move to boundary, $\tau\mathrel{-}=\Sigma_t d$};
+\node[moi, below=of fly] (col) {\textbf{Alg.~3} collision: isotope, reaction, new $(E,\theta)$};
+\node[dec, below=of col] (cap) {capture or (n,$\alpha$)?};
+\node[dec, below=of cap] (stk) {stack empty?};
+\node[moi, below=of stk] (end) {end of history: add scores to $S_1$, $S_2$ (\textbf{Alg.~7})};
+\node[moi, below=of end] (out) {output: CSV line ($z$, $C$, $\varepsilon_r$, $t$), \texttt{profils\_fe.csv}, \texttt{spectre\_cible.csv}};
+
+% ---------------------------------------------------------------- colonne droite
+\node[debug=50mm, right=14mm of geo] (split) {\textbf{Alg.~4} \texttt{changer\_importance}: splitting / roulette at each layer crossing (stack)};
+\node[moi=50mm, above=of split] (det) {\textbf{Alg.~5} entering D: score $W\varepsilon(E)$, $W\leftarrow W(1-\varepsilon)$};
+\node[ia=50mm, below=8mm of split] (trk) {\textbf{Alg.~6} track-length scores: Fe slices (activation), disc $r<1.25$\,cm (spectrum)};
+\node[moi=50mm, right=14mm of cap] (zz) {capture in target: score $W$ (task a)};
+\node[ia=50mm, right=14mm of out] (ps) {\texttt{run\_all.ps1}: 70 runs, CSV files};
+\node[ia=50mm, below=of ps] (post) {post-processing for this report (\texttt{analyse.py}, \texttt{figures.py})};
+
+% ---------------------------------------------------------------- fleches
+\foreach \a/\b in {args/mat, mat/xs, xs/idx, idx/act, act/cdf, cdf/omp, omp/src, src/pop, pop/geo, geo/med, fly/col, col/cap, end/out}
+  \draw[fl] (\a) -- (\b);
+\draw[fl] (med) -- node[lab, right] {yes} (fly);
+\draw[fl] (cap) -- node[lab, right] {yes} (stk);
+\draw[fl] (stk) -- node[lab, right] {yes} (end);
+% vide : directement a la frontiere
+\draw[fl] (med.west) -- ++(-5mm,0) node[lab, above, pos=0.5] {no} |- ([yshift=-1mm]geo.west);
+% d < s : retour a la geometrie
+\draw[fl] (fly.west) -- ++(-9mm,0) node[lab, above, pos=0.5] {$d<s$} |- ([yshift=1mm]geo.west);
+% diffusion : retour
+\draw[fl] (cap.west) -- ++(-13mm,0) node[lab, above, pos=0.5] {no} |- (geo.west);
+% pile non vide
+\draw[fl] (stk.east) -- ++(5mm,0) node[lab, above, pos=0.5] {no} |- (pop.east);
+% liens laterals
+\draw[fl, densely dotted] (geo.east) -- (split.west);
+\draw[fl, densely dotted] (geo.east) -- (det.west);
+\draw[fl, densely dotted] (fly.east) -- (trk.west);
+\draw[fl, densely dotted] (cap.east) -- (zz.west);
+\draw[fl] (out.east) -- (ps.west);
+\draw[fl] (ps) -- (post);
+% histoire suivante
+\draw[fl] ([yshift=-1mm]end.west) -- ++(-17mm,0) node[lab, below, pos=0.6] {next history} |- (src.west);
+
+% ---------------------------------------------------------------- legende
+\node[moi=50mm, anchor=north west, minimum height=5mm] (l1) at ([yshift=-5mm]post.south west) {written by M.~Ribant};
+\node[ia=50mm, below=1.5mm of l1, minimum height=5mm] (l2) {written with AI};
+\node[debug=50mm, below=1.5mm of l2, minimum height=5mm] (l3) {written by M.~Ribant, debugged with AI};
+\end{tikzpicture}

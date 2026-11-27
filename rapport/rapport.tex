@@ -1,0 +1,571 @@
+\documentclass[11pt,a4paper]{article}
+
+% ------------------------------------------------------------------ a completer
+\newcommand{\Matricule}{\fbox{\textsf{matricule}}}          % <- ton matricule
+\newcommand{\DepotURL}{\url{https://github.com/BicolourDart968/math-h410-monte-carlo}}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage[separate-uncertainty=true, exponent-product=\times, group-digits=integer,
+            group-minimum-digits=5, per-mode=symbol]{siunitx}
+\usepackage{booktabs,multirow,tabularx,array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
+\usepackage{enumitem}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.misc}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,nameinlink]{cleveref}
+
+\definecolor{aicol}{RGB}{247,190,120}
+\setlist{nosep, leftmargin=*}
+\DeclareSIUnit\barn{b}
+\DeclareSIUnit\year{y}
+\DeclareSIUnit\day{d}
+\DeclareSIUnit\hour{h}
+\sisetup{range-units=single}
+\renewcommand{\algorithmicrequire}{\textbf{input}}
+\renewcommand{\algorithmicensure}{\textbf{output}}
+\algrenewcommand\algorithmicfor{\textbf{loop on}}
+\algrenewcommand\algorithmicdo{}
+\algrenewcommand\algorithmicwhile{\textbf{while}}
+\newcommand{\C}[1]{\State \textit{C\enspace #1}}
+\makeatletter
+\renewcommand{\ALG@name}{Algorithm}
+\makeatother
+\floatname{algorithm}{Algorithm}
+\crefname{algorithm}{Alg.}{Alg.}
+
+\input{chiffres.tex}
+\makeatletter
+\newcommand{\tabinput}[1]{\@@input #1 }   % \input primitif, utilisable dans un tabular
+\makeatother
+
+\begin{document}
+
+% ================================================================== title page
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+{\large MATH-H410 -- Monte Carlo Methods\par}
+\vspace{1.2cm}
+{\LARGE\bfseries Neutron transport in a shielded cavity\\[2pt] with hollow polyethylene spheres\par}
+\vspace{0.5cm}
+{\large Project report (AY 2026--2027)\par}
+\vspace{2cm}
+{\large Maxime Ribant\par}
+\vspace{2pt}
+Student ID: \Matricule\par
+\vspace{2pt}
+MA1 Engineering Physics (ing\'enieur civil physicien)\par
+\vspace{1.5cm}
+\begin{tabular}{ll}
+Source & source 1, Am-Li \\
+Sphere set & set 2 (outer diameters 7, 12, 17, 30\,cm) \\
+Target & target 2, $^{197}$Au \\
+\end{tabular}
+\vfill
+Universit\'e libre de Bruxelles, \'Ecole polytechnique de Bruxelles\par
+10 December 2026\par
+\end{titlepage}
+
+\tableofcontents
+\vspace{1em}
+\noindent\textbf{Notations.} $W$: statistical weight; $I$: importance; $\xi$: uniform random number on $[0,1]$;
+$\Sigma$: macroscopic cross section; $\varepsilon_r$: relative standard error of a result; FOM $=1/(\varepsilon_r^2T)$ with $T$ the transport time of the run.
+Unless stated otherwise, every result is normalised \emph{per source neutron} and quoted as mean $\pm$ one standard error.
+Formulas follow the course notes~\cite{notes}.
+
+% ================================================================== 1
+\section{Problem statement}
+
+\textbf{Tasks.} (a) radiative capture in the target $z$, without sphere and with the 4 spheres;
+(b) counts $C$ in detector D, without sphere and with the largest one;
+(c) activation profile of the iron of the door versus depth;
+task~2: efficiency of the programs. Target accuracy: $\varepsilon_r\le 15\,\%$ on $z$ and $C$.
+
+\begin{table}[h]
+\centering\small
+\caption{Assigned data~\cite{enonce}.}\label{tab:data}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Source 1 (Am-Li) & $\chi(E)=13.287\,E^{1.05}\,e^{-E/0.28}$ ($E$ in MeV); point source at $(0,45)$\,cm in the recess, isotropic &
+  peak \SI{\SrcPic}{MeV}, mean \SI{\SrcMoy}{MeV}, \SI{\SrcSupDeux}{\percent} above \SI{2}{MeV}; $\int_0^{10}\chi\,\mathrm{d}E=\SrcNorme$ \\
+Sphere set 2 & hollow PE (C$_2$H$_4$, not borated), inner diameter \SI{2.5}{cm} &
+  outer diameters 7, 12, 17, \SI{30}{cm}, i.e.\ outer radii $r=3.5$, 6, 8.5, \SI{15}{cm} \\
+Target 2 & $^{197}$Au, ``1\,mm thick cylinder'' & modelled as a disc of \SI{1}{mm} diameter \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{fig/geometrie.pdf}
+\caption{2D model as implemented in \texttt{region()}. Dashed lines: loss boundaries.
+(a) Full geometry: $80\times\SI{80}{cm}$ vacuum cavity, \SI{10}{cm} borated PE walls lined with \SI{1}{mm} Cd,
+source recess (\SI{10}{cm} wide), door ($|y|\le\SI{20}{cm}$: borated PE from 40.1 to \SI{45}{cm}, Fe from 45 to \SI{55}{cm}),
+outer box up to $x=\SI{80}{cm}$, detector D (disc of radius \SI{1}{cm} at $(60,0)$).
+The target (disc of radius \SI{0.05}{cm}) and the sphere outer radii are drawn at the centre.
+(b) Door: the 7 importance layers plus the zone after the iron, and the 20 iron slices of \SI{0.5}{cm} used for task (c).}
+\label{fig:geo}
+\end{figure}
+
+\begin{table}[h]
+\centering\small
+\caption{Materials. Number densities computed from $\rho$, $N_A$, molar masses and natural abundances (NIST~\cite{iupac}), as in \texttt{init\_materiaux}.}\label{tab:mat}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}lp{1.8cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Material & $\rho$ (\si{g/cm^3}) & Used in & Isotopes in transport, $N$ (\si{cm^{-3}}) \\
+\midrule
+Borated PE (\SI{5}{\percent} B by mass) & \RhoBPE$^{a}$ & walls, door & H \NBPEH, C \NBPEC, $^{10}$B \NBPEBdix, $^{11}$B \NBPEBonze \\
+PE (C$_2$H$_4$) & 0.94 & spheres & H \NPEH, C \NPEC \\
+Iron & 7.874 & door & $^{56}$Fe \NFeFe{} (all of natural Fe)$^{b}$ \\
+Cadmium & 8.65 & lining & $^{106\text{--}116}$Cd, natural abundances, total \NCdTot \\
+Gold & 19.30 & target & $^{197}$Au \NAuAu \\
+\bottomrule
+\multicolumn{4}{@{}l}{\footnotesize $^{a}$ additive volumes with $\rho_\text{B}=\SI{2.32}{g/cm^3}$.
+$^{b}$ scoring only (task c): $^{54}$Fe \NFeQuatre, $^{58}$Fe \NFeHuit.}
+\end{tabularx}
+\end{table}
+
+\noindent\textbf{Nuclear data.} ENDF/B-VIII.0~\cite{endf} pointwise tables from JANIS~\cite{janis} (resonances reconstructed), linear interpolation.
+Transport: MT2 (elastic), MT102 (capture), MT4 (inelastic, $^{12}$C and $^{56}$Fe only), MT107 ((n,$\alpha$), $^{10}$B), for H, C, B, $^{56}$Fe, $^{197}$Au and the 8 Cd isotopes.
+Scoring only: $^{54}$Fe MT102 and MT103, $^{58}$Fe MT102, $^{56}$Fe MT103.
+Checks on the tables: $^{197}$Au capture peaks at \SI{\AuResSig}{\barn} at \SI{\AuResE}{eV} (the resonance required by the statement is present);
+at \SI{0.0253}{eV}, $\sigma_\gamma(^{197}\text{Au})=\SI{\AuTh}{\barn}$, $\sigma_\gamma(^{113}\text{Cd})=\SI{\CdTh}{\barn}$, $\sigma_{\text{n},\alpha}(^{10}\text{B})=\SI{\BTh}{\barn}$;
+for H, C and Fe the sum of the modelled reactions equals MT1 (total) within a relative \SommeMax{} up to \SI{3}{MeV}.
+
+% ================================================================== 2
+\section{Assumptions and simplifications}
+\begin{itemize}
+\item \textbf{2D} (statement): spheres become cylindrical shells (rings), target and D are discs; flight directions are uniform in the plane, $\theta\in[0,2\pi)$.
+\item \textbf{Isotropic scattering in the laboratory frame} (statement). The outgoing energy is uniform between $E_{\min}$ and $E_{\max}$ of the two-body kinematics, as for scattering isotropic in the centre of mass; this keeps the correct mean energy loss per collision.
+\item \textbf{Inelastic scattering}: only the first level of $^{12}$C (\SI{4.439}{MeV}) and $^{56}$Fe (\SI{0.847}{MeV}); enough for a source with \SI{\SrcSupDeux}{\percent} of neutrons above \SI{2}{MeV}.
+\item \textbf{No MT4 for Au, Cd, B}: at \SI{1}{MeV} the total cross section is low by \SI{\ManqueAu}{\percent} for Au, \SIrange{\ManqueCdMin}{\ManqueCdMax}{\percent} for the Cd isotopes and \SI{\ManqueBdix}{\percent} for $^{10}$B. The target and the Cd foil are thin at these energies, so the effect on transport is negligible.
+\item \textbf{Iron}: $^{56}$Fe carries the whole density of natural iron in transport. $^{54}$Fe and $^{58}$Fe (\SI{5.85}{\percent} and \SI{0.28}{\percent} of atoms) enter only the activation scores; their cross sections are of the same order as those of $^{56}$Fe away from resonances.
+\item \textbf{Minor isotopes neglected}: $^{13}$C (\SI{1.07}{\percent}) and $^{2}$H (\SI{0.0115}{\percent}).
+\item \textbf{Thermalisation}: after a collision, an energy below \SI{0.1}{eV} is re-sampled from the Maxwellian flux spectrum at $kT=\SI{0.0253}{eV}$, $E=-kT\ln(\xi_1\xi_2)$. Simplified model: no $S(\alpha,\beta)$ for H in PE, no up-scattering above \SI{0.1}{eV}.
+\item \textbf{Target}: the statement asks for a ``\SI{1}{mm} thick cylinder'', which has no unique 2D image. It is modelled as a disc of \SI{1}{mm} diameter (\texttt{RAYON\_CIBLE = 0.05}). The target is black at \SI{4.9}{eV} (capture mean free path \SI{\AuLpmRes}{\micro m}) and grey for thermal neutrons (\SI{\AuLpmTh}{mm}). Only radiative capture is scored (statement).
+\item \textbf{Target left in place} when scoring the spectrum: it covers \SI{\FracCible}{\percent} of the scoring disc.
+\item \textbf{Outer box} on the right of the door: its extent ($x\le\SI{80}{cm}$, $|y|\le\SI{20}{cm}$) is not given in the statement and is assumed.
+\item \textbf{Detector D}: vacuum in the transport; its absorption is represented by the weight reduction $W\leftarrow W(1-\varepsilon)$ (\cref{alg:det}).
+\item \textbf{Source}: $\chi$ is truncated at \SI{10}{MeV}; the integral over \SIrange{0}{10}{MeV} is \SrcNorme, so the truncation is negligible.
+\end{itemize}
+
+% ================================================================== 3
+\section{Methods}
+
+\subsection{Strategy and development history}
+The code was built in successive versions. Each version was checked against the previous one on task (a) (non-regression test), since $z$ does not depend on the door.
+\begin{enumerate}
+\item Analogue code: geometry, ENDF cross sections, elastic and inelastic scattering, thermalisation, capture and (n,$\alpha$). Tasks (a) and (b).
+\item In analogue mode, $C$ was dominated by rare thermal neutrons (\NthAnMin{} to \NthAnMax{} per run of \NHist{} histories), so a single run gave an unreliable $C$ and $\varepsilon_r$ (\cref{sec:eff}).
+      $\Rightarrow$ splitting and Russian roulette by importance in the door (\cref{sec:split}).
+\item Task (c): track-length estimator in the iron.
+\item Spectrum at the target position (diagnostic recommended by the statement).
+\end{enumerate}
+Three bugs were found during step 2, each by a dedicated check:
+the layer boundaries were not flight cuts (two layers had zero population, seen with a per-layer weight counter);
+a regression removed the test on the horizontal lines \texttt{lig\_y} (seen because $z$ changed);
+the random rounding of the number of copies was inverted (bias towards fewer copies).
+
+\subsection{Source sampling}
+Inversion of a tabulated CDF~\cite[§1.2.1]{notes}: $F_i=\sum_{j<i}\tfrac12(\chi_j+\chi_{j+1})\Delta E$ on 3000 intervals of $[0,10]$\,MeV, normalised to $F_M=1$.
+For $\xi$, $E$ is obtained by linear interpolation of $F^{-1}$; the direction is $\theta=2\pi\xi'$.
+
+\begin{algorithm}[h]
+\caption{Sample source (\texttt{main.c}, start of the history loop; \texttt{interpolate})}\label{alg:src}
+\small
+\begin{algorithmic}
+\C{CDF built once before the history loop}
+\Require $\chi(E)$, $M=3000$, $E\in[0,10]$\,MeV
+\State $F_0\gets0$; \textbf{for} $i=0..M-1$: $F_{i+1}\gets F_i+\tfrac12(\chi(E_i)+\chi(E_{i+1}))\,\Delta E$; \quad $F\gets F/F_M$
+\For{each history}
+  \State call rng: $\theta\gets2\pi\xi_1$ \qquad call rng: $E\gets F^{-1}(\xi_2)$ by bisection + linear interpolation
+  \State $(x,y)\gets(0,45)$, $W\gets1$, $I\gets I(x,y)$; push on the stack
+\EndFor
+\Ensure $(x,y,\theta,E,W,I)$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Free flight in a multi-region geometry}
+The optical distance to the next collision is $\tau=-\ln\xi$~\cite[§4.2.3]{notes}. Inside a region, $\Sigma_t$ is constant, so the flight is traced segment by segment.
+\texttt{prochaine\_coupure} returns the distance $d$ to the nearest boundary among the straight lines ($x$ or $y$ = const: walls, Cd, door, layer and slice boundaries)
+and the circles (target, inner radius, sphere, D). For a circle of centre $\mathbf c$ and radius $R$, $d=-b\pm\sqrt{b^2-(|\mathbf q|^2-R^2)}$ with $\mathbf q=\mathbf x-\mathbf c$, $b=\mathbf q\cdot\mathbf u$ (smallest positive root).
+After a crossing, the neutron is pushed $\delta=\SI{e-7}{cm}$ beyond the boundary so that \texttt{region} returns the new region.
+$\Sigma_t$ and the per-isotope $\Sigma$ are recomputed only when $E$ or the material change; each table lookup uses a $\ln E$ index (8192 bins) followed by a short bisection.
+
+\begin{algorithm}[h]
+\caption{Free flight (\texttt{main.c}; \texttt{region}, \texttt{prochaine\_coupure}, \texttt{Sigma\_init})}\label{alg:vol}
+\small
+\begin{algorithmic}
+\Require neutron $(x,y,u,v,E,W)$, $\tau=-\ln\xi$
+\While{region $j\neq$ outside}
+  \State $d\gets$ distance to next boundary
+  \If{$j$ is vacuum or D} move by $d+\delta$; update $j$; apply \cref{alg:split}; \textbf{continue}
+  \EndIf
+  \State $s\gets\tau/\Sigma_t(E,j)$; score track length $\min(d,s)$ (\cref{alg:trk})
+  \If{$d<s$} $\tau\gets\tau-\Sigma_t d$; move by $d+\delta$; update $j$; apply \cref{alg:split}
+  \Else\ move by $s$; collision (\cref{alg:col}); $\tau\gets-\ln\xi$
+  \EndIf
+\EndWhile
+\Ensure next collision point, or loss
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Collision}
+Two discrete samplings~\cite[§4.2.3]{notes}: the isotope $k$ with probability $\Sigma_k/\Sigma_t$, then the reaction $r$ with probability $\sigma_{k,r}/\sigma_{k,t}$.
+For elastic ($E_x=0$) and inelastic scattering on a nucleus of mass ratio $A$:
+\begin{equation}
+A'=A\sqrt{1-\frac{(A+1)E_x}{A\,E}},\qquad
+E_{\min,\max}=E\,\frac{(1\mp A')^2}{(A+1)^2},\qquad
+E'=E_{\min}+\xi\,(E_{\max}-E_{\min}),
+\end{equation}
+and a new direction $\theta=2\pi\xi$. Below the threshold of the level the collision is treated as elastic.
+Capture and (n,$\alpha$) end the neutron (analogue capture); a capture in the target adds $W$ to the score of task (a).
+
+\begin{algorithm}[h]
+\caption{Collision (\texttt{interaction\_iso}, \texttt{type\_inter}, \texttt{diffusion\_inelastique})}\label{alg:col}
+\small
+\begin{algorithmic}
+\Require $E$, material, $\Sigma_{k,r}$
+\State call rng: isotope $k$ such that $\sum_{i<k}\Sigma_i<\xi\,\Sigma_t\le\sum_{i\le k}\Sigma_i$
+\State call rng: reaction $r\in\{$elastic, capture, inelastic, (n,$\alpha$)$\}$ with probability $\Sigma_{k,r}/\Sigma_k$
+\If{$r$ = elastic or inelastic}
+  \State call rng: $E'$ uniform in $[E_{\min},E_{\max}]$; \textbf{if} $E'<\SI{0.1}{eV}$: call rng twice, $E'\gets-kT\ln(\xi_1\xi_2)$
+  \State call rng: $\theta\gets2\pi\xi$
+\Else
+  \State \textbf{if} region = target and $r$ = capture: $T\gets T+W$ \Comment{task (a)}
+  \State end of this neutron
+\EndIf
+\Ensure $(E',\theta)$ or end
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Splitting and Russian roulette in the door}\label{sec:split}
+\textbf{Why.} D is behind \SI{15}{cm} of borated PE and iron. Without biasing, $C$ rests on about \NepiAn{} epithermal and \NthAnMoy{} thermal entries per run.
+A thermal entry scores $0.9$ against $0.1$ for an epithermal one, so a few thermal neutrons dominate $S_2$ and the run-to-run spread.
+Splitting multiplies the number of neutrons that cross the iron and reach D, without changing the expected score~\cite[§4.2.4]{notes}.
+Only the door is biased: the region before it (cavity, spheres, target) stays analogue, so task (a) is not affected.
+
+\textbf{Importances.} 7 layers, boundaries $x=40$, 42.5, 45, 47, 49, 51, 53, \SI{55}{cm}, plus the zone after the iron (\cref{fig:geo}b).
+$I_k=P_0/P_k$, where $P_k$ is the weight entering layer $k$ in an analogue run: each layer then receives about the same population.
+The ratios $P_0/P_k$ were almost identical without sphere and with $r=\SI{15}{cm}$, so one set is used for all cases:
+$I=1$ outside the door, then 1, 2.75, 8.85, 11.6, 15.3, 20.3, 27.2 and 39 after the iron.
+The largest ratio between neighbouring layers is \ImpRapMax, which keeps the weights within a narrow band.
+
+\textbf{Game.} At each crossing, $m=I_\text{new}/I_\text{old}$.
+If $m>1$: $k=\lfloor m\rfloor+1$ with probability $m-\lfloor m\rfloor$, else $\lfloor m\rfloor$, so that $\mathrm E[k]=m$; each copy carries $W/m$.
+If $m<1$: survival with probability $m$ and weight $W/m$.
+In both cases the expected weight is unchanged. The scores of all the copies of one history are added before $S_1$, $S_2$ are updated, so the histories stay independent.
+
+\begin{algorithm}[h]
+\caption{Splitting / roulette (\texttt{changer\_importance}, \texttt{importance})}\label{alg:split}
+\small
+\begin{algorithmic}
+\C{called after every boundary crossing}
+\Require neutron with $W$, $I_\text{old}$; stack (capacity 1000)
+\State $I_\text{new}\gets I(x,y)$; $m\gets I_\text{new}/I_\text{old}$; $I_\text{old}\gets I_\text{new}$
+\If{$m>1$}
+  \State $W\gets W/m$; call rng: $k\gets\lfloor m\rfloor+[\,\xi<m-\lfloor m\rfloor\,]$
+  \State push $k-1$ copies of the neutron on the stack; continue with the current one
+\ElsIf{$m<1$}
+  \State call rng: \textbf{if} $\xi<m$: $W\gets W/m$ \textbf{else} kill the neutron
+\EndIf
+\Ensure neutron (or killed), stack
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Estimator of the counts in D}
+D is vacuum in the transport. Each entry into D (previous region $\neq$ D) scores the expected count of that passage,
+$W\varepsilon(E)$, with $\varepsilon=0.9$ for $E<\SI{0.125}{eV}$, 0.1 up to \SI{10}{eV} and $10^{-3}$ above.
+The neutron continues with $W(1-\varepsilon)$: the counted fraction is removed, as an absorption would do, without killing the history.
+
+\begin{algorithm}[h]
+\caption{Detector score (\texttt{main.c}; \texttt{eps})}\label{alg:det}
+\small
+\begin{algorithmic}
+\Require region $j$, previous region $j_\text{prev}$, $W$, $E$
+\If{$j=$ D and $j_\text{prev}\neq$ D}
+  \State $e\gets\varepsilon(E)$; $S_\text{hist}\gets S_\text{hist}+W e$; $W\gets W(1-e)$
+\EndIf
+\Ensure $S_\text{hist}$ (counts of the history), $W$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Track-length estimators: activation of the iron and spectrum}
+\textbf{Why for (c).} A capture in a \SI{0.5}{cm} slice deep in the iron is a rare event. The track-length estimator scores the expected reaction rate on every segment crossing the slice~\cite[§4.3.2]{notes}:
+\begin{equation}
+\text{score} \mathrel{+}= W\,\ell\,N_q\,\sigma_q(E),
+\end{equation}
+for each of the 4 reactions $q$ (\cref{tab:act}). The slice boundaries are flight cuts, so a segment never spans two slices.
+The weight is not modified: the real absorption is already sampled through $\Sigma_t$, and the score is only an expectation.
+Result: reactions per source neutron and per cm of depth, integrated over $|y|\le\SI{20}{cm}$.
+$^{56}$Fe(n,$\gamma$) gives the stable $^{57}$Fe and is not an activation.
+
+\textbf{Spectrum.} Same estimator in the disc $r<\SI{1.25}{cm}$ (inner radius of the spheres), 120 logarithmic bins from $10^{-5}$ to \SI{e7}{eV}.
+Output: $E\phi(E)=\sum\ell/(\pi R^2\,\Delta u)$, the flux per unit lethargy averaged over the disc ($\Delta u=\ln10/10$).
+
+\begin{algorithm}[h]
+\caption{Track-length scores (\texttt{main.c}; \texttt{score\_spectre}, \texttt{sigma\_interp\_b})}\label{alg:trk}
+\small
+\begin{algorithmic}
+\Require segment of length $\ell=\min(d,s)$ starting at $(x,y)$, direction $(u,v)$, $W$, $E$
+\If{material = Fe}
+  \State slice $b\gets\lfloor(x+\tfrac12\ell u-45)/0.5\rfloor$
+  \For{$q$ in the 4 reactions} $A_\text{hist}[q,b]\gets A_\text{hist}[q,b]+W\ell N_q\sigma_q(E)$
+  \EndFor
+\EndIf
+\If{segment midpoint in $r<\SI{1.25}{cm}$} $P_\text{hist}[\text{bin}(E)]\gets P_\text{hist}[\text{bin}(E)]+W\ell$
+\EndIf
+\Ensure $A_\text{hist}$, $P_\text{hist}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Uncertainty, figure of merit and parallelism}
+For any score $x_h$ of history $h$ (all copies included)~\cite[§1.3.3, §1.4.1]{notes}:
+\begin{equation}
+\bar x=\frac{S_1}{N},\qquad s^2=\frac{N}{N-1}\left(\frac{S_2}{N}-\bar x^2\right),\qquad
+\varepsilon_r=\frac{s}{\bar x\sqrt N},\qquad \text{FOM}=\frac{1}{\varepsilon_r^2\,T},
+\label{eq:stat}
+\end{equation}
+with $S_1=\sum_hx_h$, $S_2=\sum_hx_h^2$ and $T$ the transport time of the run (wall clock).
+FOM $=\bar x^2/(s^2\tau)$ is the efficiency $\mathcal E=1/(s^2\tau)$ of the notes scaled by $\bar x^2$, $\tau=T/N$.
+Each case is run 10 times with different seeds; the final value is the mean of the 10 runs and its error is the observed spread divided by $\sqrt{10}$.
+The comparison of this spread with the $\varepsilon_r$ given by each run checks the error estimate (\cref{sec:eff}).
+
+OpenMP: one xoshiro256** generator~\cite{xoshiro} per thread, seeded by splitmix64 from the time and the thread number;
+all accumulators are OpenMP reductions. Compiled with \texttt{-O3 -march=native -fopenmp} (about \SI{30}{\percent} faster than \texttt{-O2} over 10 runs).
+
+\begin{algorithm}[h]
+\caption{Statistics of one run (\texttt{main.c}, end of history loop and output)}\label{alg:stat}
+\small
+\begin{algorithmic}
+\Require $N$ histories
+\For{$h=1..N$} \Comment{parallel, OpenMP}
+  \State run the history: get $T_h$ (target), $S_h$ (D), $A_h[q,b]$ (iron), $P_h[\text{bin}]$ (spectrum)
+  \State for each score $x_h$: $S_1\gets S_1+x_h$; $S_2\gets S_2+x_h^2$
+\EndFor
+\State $\bar x$, $s^2$, $\varepsilon_r$ as in \eqref{eq:stat}; $T\gets$ elapsed wall time
+\Ensure CSV line ($z$, $\varepsilon_z$, $C$, $\varepsilon_C$, counts, $T$, seed), activation profile, spectrum
+\end{algorithmic}
+\end{algorithm}
+
+% ================================================================== 4
+\section{Code flowchart}
+\Cref{fig:flow} shows the structure of the program \texttt{mc} and marks the parts written or corrected with AI, as required by the statement.
+\begin{figure}[p]
+\centering
+\resizebox{!}{0.86\textheight}{\input{organigramme.tex}}
+\caption{Flowchart of \texttt{mc} (\texttt{main.c}, \texttt{functions.h}, \texttt{extraction.h}). Orange: written with AI.
+Thick dashed border: written by M.~Ribant, bugs found and fixed with AI.
+The modelling strategy (splitting in the door, layer boundaries and importances, target interpretation, estimators) is M.~Ribant's.}
+\label{fig:flow}
+\end{figure}
+
+% ================================================================== 5
+\section{Results}
+All cases: \NRuns{} runs of \NHist{} histories, i.e.\ \NHistCas{} histories per case (\NRunsTot{} runs, \TempsCampagne{} min in total).
+
+\subsection{Task (a): capture in the target}
+\begin{table}[H]
+\centering\small\sisetup{separate-uncertainty=false}
+\caption{Radiative capture in the target per source neutron. $\varepsilon_r$: mean of the values given by each run;
+spread: standard deviation of the 10 runs divided by the mean; last column: relative error of the 10-run mean. Parentheses: standard error of the mean on the last digits.}\label{tab:z}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+$r$ (cm) & diam.\ (cm) & $z$ & $z/z_0$ & $\varepsilon_r$/run (\%) & spread (\%) & err.\ mean (\%) \\
+\midrule
+\tabinput{tab_capture.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[c]{0.5\textwidth}
+\includegraphics[width=\linewidth]{fig/capture_r.pdf}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.47\textwidth}
+\caption{Capture in the target versus outer radius of the sphere (splitting runs; analogue runs shifted to the right).
+Error bars: standard error of the 10-run mean (smaller than the markers).}
+\label{fig:z}
+\end{minipage}
+\end{figure}
+
+\begin{itemize}
+\item $z$ is maximal at $r=\SI{\zRmax}{cm}$, \zRatioMax{} times the value without sphere. The $\varepsilon_r$ of a single run is between \SI{\zEpsMin}{\percent} and \SI{\zEpsMax}{\percent}, well below the \SI{15}{\percent} target.
+\item Without sphere, no neutron below \SI{\EminZero}{eV} reaches the target (\cref{fig:spec}): the Cd lining removes the thermal neutrons coming back from the walls. The capture is then epithermal, mainly in the \SI{4.9}{eV} resonance.
+\item With a sphere, the flux at the target becomes thermal: fraction of the flux below \SI{0.5}{eV} \SI{\SpThTrois}{\percent} ($r=3.5$), \SI{\SpThSix}{\percent} ($r=6$), \SI{\SpThQuinze}{\percent} ($r=15$), against \SpThZeroTxt\,\% without sphere.
+Beyond $r=\SI{6}{cm}$ the total flux at the target drops (absorption and escape in the thicker PE), so $z$ decreases.
+\item Analogue and splitting agree: $\num{\zEcartSigZero}\,\sigma$ without sphere, $\num{\zEcartSigQuinze}\,\sigma$ at $r=\SI{15}{cm}$.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig/spectre.pdf}
+\caption{Spectrum at the target position: flux per unit lethargy averaged over the disc $r<\SI{1.25}{cm}$, per source neutron (2D: \si{cm^{-1}}).
+Splitting runs, mean of 10 runs of \NHist{} histories; error bars: standard error of the mean.
+Without sphere the flux is zero below \SI{\EminZero}{eV}.}
+\label{fig:spec}
+\end{figure}
+
+\subsection{Task (b): counts in detector D}
+\begin{table}[H]
+\centering\small\sisetup{separate-uncertainty=false}
+\caption{Counts in D per source neutron. Same columns as \cref{tab:z}; last column: range over the 10 runs of the number of thermal entries into D (all copies counted).}\label{tab:C}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+Mode & $r$ (cm) & $C$ & $\varepsilon_r$/run (\%) & spread (\%) & err.\ mean (\%) & thermal entries/run \\
+\midrule
+\tabinput{tab_detecteur.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item Without sphere: $C=\num{\CZero}$; with the largest sphere ($r=\SI{15}{cm}$): $C=\num{\CQuinze}$, \SI{\CBaisseQuinze}{\percent} lower ($\CDiffSig\,\sigma$).
+\item With splitting, one run gives $\varepsilon_r=\SIrange{\CEpsSplitMin}{\CEpsSplitMax}{\percent}$. One analogue run gives \SIrange{\CEpsAnMin}{\CEpsAnMax}{\percent}, but this value is not reliable (\cref{sec:eff}).
+\item The 10-run analogue means agree with splitting ($\num{\CEcartSigZero}\,\sigma$ and $\num{\CEcartSigQuinze}\,\sigma$): the splitting game is unbiased.
+\end{itemize}
+
+\subsection{Task (c): activation profile of the iron}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig/activation.pdf}
+\caption{(a) Activation rate per cm of depth in the iron of the door (integrated over $|y|\le\SI{20}{cm}$), splitting, mean of 10 runs, 20 slices of \SI{0.5}{cm}.
+$^{56}$Fe(n,p) is not resolved and not shown. (b) Ratio analogue/splitting for $^{55}$Fe: agreement within the error bars.}
+\label{fig:act}
+\end{figure}
+
+\begin{table}[H]
+\centering\small\sisetup{separate-uncertainty=false}
+\caption{Activation rates (splitting, \NHistCas{} histories per case): first slice ($x=\SI{45.25}{cm}$) and last slice ($x=\SI{54.75}{cm}$) in reactions per cm per source neutron; integral over the \SI{10}{cm} of iron in reactions per source neutron. Parentheses: standard error on the last digits.}\label{tab:act}
+\begin{tabular}{@{}lllcccc@{}}
+\toprule
+Reaction & Product & $T_{1/2}$ & $r$ (cm) & first slice (cm$^{-1}$) & last slice (cm$^{-1}$) & integral \\
+\midrule
+\tabinput{tab_activation.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item $^{54}$Fe(n,$\gamma$)$^{55}$Fe dominates. From the front to the back of the iron it drops by a factor \AttFeCinqZero; the relaxation length over the last \SI{5}{cm} is \SI{\LrelFeCinqZero}{cm}. $^{58}$Fe(n,$\gamma$)$^{59}$Fe has the same shape (factor \AttFeNeufZero).
+\item $^{54}$Fe(n,p)$^{54}$Mn is \RapportNgNpAvant{} times smaller than $^{55}$Fe at the front, \RapportNgNpFond{} times at the back, and decreases more slowly (relaxation length \SI{\LrelMnQuatreZero}{cm}): it is driven by the fast component, which is less attenuated.
+$^{56}$Fe(n,p) (threshold near \SI{3}{MeV}) is not resolved: the Am-Li spectrum has only \SI{\SrcSupDeux}{\percent} of neutrons above \SI{2}{MeV}.
+\item The largest sphere lowers the $^{55}$Fe activation by a factor \FeCinqQuinzeSurZero{} only: the door sees mostly neutrons that have crossed the walls and the cavity.
+\item Per slice, $\varepsilon_r\le\SI{\FeEpsSpMax}{\percent}$ in one splitting run ($^{56}$Fe(n,p) excluded). The analogue profiles agree with splitting (largest deviation \FeDevMax$\,\sigma$ over 40 slices, rms \FeDevRms$\,\sigma$).
+\end{itemize}
+
+% ================================================================== 6
+\section{Efficiency (task 2)}\label{sec:eff}
+
+\begin{table}[H]
+\centering\small\sisetup{separate-uncertainty=false}
+\caption{Efficiency: medians over the 10 runs of \NHist{} histories. $T$: transport time of one run (s); FOM in \si{s^{-1}}.}\label{tab:fom}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+$r$ (cm) & mode & $T$ (s) & $\varepsilon_r(C)$ (\%) & FOM$_C$ & $\varepsilon_r(z)$ (\%) & FOM$_z$ & FOM $^{55}$Fe, last slice \\
+\midrule
+\tabinput{tab_fom.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig/efficacite.pdf}
+\caption{(a) $C$ of each run with its own $\pm\varepsilon_r$ bar; dashed: 10-run mean with splitting.
+The analogue runs scatter more than their error bars suggest. (b) FOM, median of the 10 runs.}
+\label{fig:eff}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Counts in D}: splitting multiplies the FOM by \CGainZero{} without sphere and \CGainQuinze{} with $r=\SI{15}{cm}$, for a time per run only \tRatioZero{} and \tRatioQuinze{} times longer.
+\item \textbf{Deepest iron slice} ($^{55}$Fe): gain \FeGainZero{} and \FeGainQuinze.
+\item \textbf{Target}: no gain (FOM ratio \zGainZero), as expected: the splitting acts only in the door.
+\item \textbf{Why analogue fails for $C$}: one run counts \NthAnMin{} to \NthAnMax{} thermal neutrons in D, against \NthSpMin{} to \NthSpMax{} with splitting.
+$C$ follows the number of thermal entries (correlation \CorrNthC{} over the 20 analogue runs).
+A run without thermal entry gives a low $C$ \emph{and} a small $\varepsilon_r$ (at most \SI{\EpsZeroThMax}{\percent} for the \NRunsZeroTh{} such runs),
+a run with 5 or more gives at least \SI{\EpsManyThMin}{\percent}. The mean over 10 runs is unbiased, but a single run is not trustworthy.
+\end{itemize}
+
+\paragraph{Are the error estimates reliable?}
+If the per-run $\varepsilon_r$ is right, the spread of the 10 runs divided by $\varepsilon_r$ is close to 1
+(with 10 runs, \SI{95}{\percent} of the values fall between \ChiBandeLo{} and \ChiBandeHi).
+
+\begin{table}[H]
+\centering\small\sisetup{separate-uncertainty=false}
+\caption{Error announced by each run ($\varepsilon_r$, mean of 10 runs) against the observed spread between runs (both in \%).}\label{tab:verif}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+ & & \multicolumn{3}{c}{target, $z$} & \multicolumn{3}{c}{detector, $C$} \\
+\cmidrule(lr){3-5}\cmidrule(l){6-8}
+mode & $r$ (cm) & $\varepsilon_r$ & spread & ratio & $\varepsilon_r$ & spread & ratio \\
+\midrule
+\tabinput{tab_verif.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item Splitting: ratio \zRatioSpMin--\zRatioSpMax{} for $z$ and \CRatioSpMin--\CRatioSpMax{} for $C$, within or at the edge of the expected band. The per-run errors are reliable.
+\item Analogue $C$: ratio \CRatioAnZero{} (no sphere) and \CRatioAnQuinze{} ($r=15$); a $\chi^2$ test with 9 degrees of freedom gives $p=\CpAnZero$ and $p=\CpAnQuinze$.
+The per-run $\varepsilon_r$ underestimates the true error, because the rare thermal counts that dominate $S_2$ are often missing from a run.
+\end{itemize}
+
+% ================================================================== 7
+\section{Conclusions}
+\begin{itemize}
+\item All tasks are completed with \NHistCas{} histories per case. One run of \NHist{} histories already meets the \SI{15}{\percent} target: $\varepsilon_r(z)\le\SI{\zEpsMax}{\percent}$, $\varepsilon_r(C)\le\SI{\CEpsSplitMax}{\percent}$ with splitting.
+\item $z$ peaks at $r=\SI{\zRmax}{cm}$ (\zRatioMax{} times the bare value). Without sphere the Cd lining leaves only epithermal neutrons at the target.
+\item Splitting and roulette in the door gain a factor \CGainQuinze{}--\CGainZero{} on the FOM of $C$ and \FeGainQuinze{}--\FeGainZero{} on the deepest iron slice, and make the per-run error estimate reliable. Analogue and biased results agree.
+\item What had to be adapted: layer boundaries had to become flight cuts; a non-regression test on (a) after each change caught a geometry regression.
+\item Possible improvements: implicit capture with roulette~\cite[§4.4.3]{notes}; biasing the source direction towards the door for task (b);
+$S(\alpha,\beta)$ for H in PE; MT4 for Au and Cd; all iron isotopes in the transport; weight windows instead of fixed importances.
+\end{itemize}
+
+% ================================================================== refs
+\begin{thebibliography}{9}\small
+\bibitem{notes} MATH-H401/H507 \emph{Monte Carlo Methods}, lecture notes (chapters I--IV), ULB, 2026--2027.
+\bibitem{enonce} MATH-H410 \emph{Project assignment}, AY 2026/27, ULB.
+\bibitem{endf} D.A.~Brown et al., ENDF/B-VIII.0, \emph{Nuclear Data Sheets} 148 (2018) 1--142.
+\bibitem{janis} OECD-NEA, JANIS web, \url{https://www.oecd-nea.org/janisweb/}.
+\bibitem{iupac} M.~Berglund, M.E.~Wieser, Isotopic compositions of the elements 2009, \emph{Pure Appl.\ Chem.} 83 (2011) 397--410.
+\bibitem{xoshiro} D.~Blackman, S.~Vigna, Scrambled linear pseudorandom number generators, \emph{ACM Trans.\ Math.\ Softw.} 47 (2021) 36.
+\end{thebibliography}
+
+% ================================================================== appendix
+\appendix
+\section{Code}
+Repository: \DepotURL
+
+\begin{table}[H]
+\centering\small\sisetup{separate-uncertainty=false}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+File & Content \\
+\midrule
+\texttt{main.c} & history loop, free flight, collisions, scores, statistics, CSV output \\
+\texttt{functions.h} & source spectrum, geometry (\texttt{region}, \texttt{prochaine\_coupure}), importances and \texttt{changer\_importance}, RNG, cross-section lookup, collision sampling, detector efficiency \\
+\texttt{extraction.h} & materials and number densities, reading of the ENDF tables, $\ln E$ index, activation tables \\
+\texttt{donnees\_xs/} & ENDF/B-VIII.0 tables from JANIS, one file per isotope and MT \\
+\texttt{run\_all.ps1} & 10 runs for each case (5 radii with splitting, 2 analogue cases) \\
+\texttt{rapport/analyse.py}, \texttt{figures.py} & post-processing of the CSV files, all numbers and figures of this report \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent Build and run: \texttt{gcc -O3 -march=native -fopenmp main.c -o mc -lm}; \quad
+\texttt{./mc 15} (splitting, $r=\SI{15}{cm}$), \texttt{./mc 15 a} (analogue); $r=0$ means no sphere.
+
+\end{document}
