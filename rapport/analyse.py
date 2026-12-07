@@ -108,6 +108,7 @@ for r in RAYONS:
 
 rmax = sp["z_m"].idxmax()
 mac("zRmax", f"{rmax:g}")
+mac("zDmax", f"{2 * rmax:g}")
 mac("zRatioMax", f"{sp['z_m'].max() / z0:.1f}")
 mac("zEpsMin", pct(sp["z_eps_ann"].min()))
 mac("zEpsMax", pct(sp["z_eps_ann"].max()))
@@ -135,6 +136,7 @@ for r in [0.0, 15.0]:
     mac(f"tSp{k}", f"{sp.loc[r, 't_med']:.1f}")
     mac(f"tAn{k}", f"{an.loc[r, 't_med']:.1f}")
     mac(f"tRatio{k}", f"{sp.loc[r, 't_med'] / an.loc[r, 't_med']:.2f}")
+    mac(f"tPlus{k}", f"{100 * (sp.loc[r, 't_med'] / an.loc[r, 't_med'] - 1):.0f}")
 
 mac("CEpsAnMin", pct(an["epsC_min"].min()))
 mac("CEpsAnMax", pct(an["epsC_max"].max()))
@@ -287,6 +289,7 @@ mac("RapportNgNpFond", f"{ng[-1] / np_[-1]:.0f}")
 t15 = P[(P["mode"] == "split") & (P["r"] == 15.0) & (P["reaction"] == "Fe54_MT102")]["m"].sum()
 t00 = ng.sum()
 mac("FeCinqQuinzeSurZero", f"{t15 / t00:.2f}")
+mac("FeCinqBaisseQuinze", f"{100 * (1 - t15 / t00):.0f}")
 eps_all = prof[(prof["mode"] == "split") & (prof["reaction"] != "Fe56_MT103")]["eps_r"]
 mac("FeEpsSpMax", pct(eps_all.max()))
 # analogue contre splitting sur le profil Fe55 (tranche par tranche)
@@ -339,6 +342,7 @@ F = np.concatenate([[0], np.cumsum((chi[1:] + chi[:-1]) / 2 * np.diff(E))])
 mac("SrcNorme", f"{F[-1]:.3f}")
 mac("SrcMoy", f"{np.trapezoid(E * chi, E) / F[-1]:.2f}")
 mac("SrcSupDeux", f"{100 * (1 - np.interp(2.0, E, F) / F[-1]):.1f}")
+mac("SrcPerte", f"{100 * (1 - F[-1]):.1f}")
 mac("SrcPic", f"{E[np.argmax(chi)]:.2f}")
 
 # ------------------------------------------------------------------ densites (memes formules que extraction.h)
