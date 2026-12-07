@@ -158,7 +158,7 @@ For H, C and Fe, the reactions I keep add up to the total cross section up to \S
 \begin{itemize}[itemsep=3pt]
 \item The problem is in 2D, as asked. The spheres become rings, and the target and D become discs. All directions are in the plane.
 \item Scattering is isotropic in the centre-of-mass frame, as in the reactor physics course~\cite[§VII.2]{syllabus}. The energy and the deflection angle are both computed from the same centre-of-mass angle. In 2D, the neutron is deflected to the left or to the right with equal probability.
-\item Inelastic levels with a threshold above \SI{2}{MeV} are neglected, since only \SI{\SrcSupDeux}{\percent} of the source neutrons are above \SI{2}{MeV}. Only the first level of $^{56}$Fe is kept (\SI{0.85}{MeV}, threshold \SI{0.86}{MeV}). The first level of $^{12}$C (threshold \SI{4.81}{MeV}) is not used. For $^{56}$Fe, the total inelastic cross section is used, so above \SI{2.12}{MeV}, where the next levels open, the energy loss is underestimated. This concerns at most \SI{\FeInelHaut}{\percent} of the inelastic collisions in the iron.
+\item Inelastic levels with a threshold above \SI{2}{MeV} are neglected, since only \SI{\SrcSupDeux}{\percent} of the source neutrons are above \SI{2}{MeV}. Only the first level of $^{56}$Fe (\SI{0.85}{MeV}) is kept, and $^{12}$C has no inelastic scattering in the code.
 \item Au, Cd and B have no inelastic data in the code. Their total cross section is then too small by up to \SI{\ManqueAu}{\percent} around \SI{1}{MeV}, but the target and the Cd sheet are too thin for this to matter.
 \item In the transport, all the iron is treated as $^{56}$Fe. $^{54}$Fe and $^{58}$Fe only appear in the activation scores.
 \item $^{13}$C and deuterium are neglected.
@@ -391,16 +391,16 @@ The code is compiled with \texttt{-O3 -march=native}, which is about \SI{30}{\pe
 
 \begin{figure}[p]
 \centering
-\resizebox{!}{0.86\textheight}{\input{organigramme.tex}}
-\caption{Flowchart of the code. Orange: written with AI.
-Thick dashed border: written by me, bugs found and fixed with AI.
-The modelling choices (splitting in the door, layers and importances, target model, estimators) are mine.}
+\resizebox{!}{0.8\textheight}{\input{organigramme.tex}}
+\caption{Flowchart of the code. Boxes with a double border were written or corrected with the help of an AI assistant;
+the modelling choices (splitting in the door, layers and importances, target model, estimators) are mine.}
 \label{fig:flow}
 \end{figure}
 
 % ================================================================== 5
 \section{Results}
 Every case was run 10 times with \NHist{} histories, so \NHistCas{} histories per case.
+The results below come from the splitting runs. The analogue runs are only used as a reference (\cref{sec:eff}).
 
 \subsection{Task (a): capture in the target}
 
@@ -463,12 +463,9 @@ Mode & $r$ (cm) & $C$ & $\varepsilon_r$ one run (\%) & spread (\%) & err.\ mean 
 The last column gives the range, over the 10 runs, of the number of thermal neutrons entering D.}\label{tab:C}
 \end{table}
 
-The sphere has no measurable effect on $C$: with the largest one, $C$ changes by \SI{\CBaisseQuinze}{\percent}, within $\CDiffSig\,\sigma$.
-What happens at the centre of the cavity does not change the neutrons that reach D.
+The sphere has no visible effect on $C$: what happens at the centre of the cavity does not change the neutrons that reach D.
 With splitting, a single run gives an uncertainty of about \SI{\CEpsSplitMax}{\percent}, far below the \SI{15}{\percent} target.
-
-The analogue and splitting means agree within $\CEcartMax\,\sigma$, so the splitting does not bias $C$.
-A single analogue run gives \SIrange{\CEpsAnMin}{\CEpsAnMax}{\percent}, which also meets the target, but at a much higher cost (\cref{sec:eff}).
+The analogue runs give the same mean, within the statistical uncertainty.
 
 \subsection{Task (c): activation profile of the iron}
 
@@ -476,7 +473,7 @@ A single analogue run gives \SIrange{\CEpsAnMin}{\CEpsAnMax}{\percent}, which al
 \centering
 \includegraphics[width=\textwidth]{fig/activation.pdf}
 \caption{(a) Activation rate per cm of depth in the iron of the door, with splitting. $^{56}$Fe(n,p) is too small to be measured and is not shown.
-(b) Ratio between the analogue and splitting results for $^{55}$Fe.}
+(b) Relative error of a single run on the $^{55}$Fe rate, as a function of depth.}
 \label{fig:act}
 \end{figure}
 
@@ -500,12 +497,18 @@ $^{54}$Fe(n,p) is about \RapportNgNpAvant{} times smaller at the front, but it d
 $^{56}$Fe(n,p) has a threshold around \SI{3}{MeV} and gives no measurable signal: the source emits only \SI{\SrcSupDeux}{\percent} of its neutrons above \SI{2}{MeV}.
 
 The largest sphere lowers the $^{55}$Fe activation by only \SI{\FeCinqBaisseQuinze}{\percent}.
-Each slice is known to better than \SI{\FeEpsSpMax}{\percent} with a single run.
-The total activation of the analogue and splitting runs agrees within $\FeIntSig\,\sigma$.
-Slice by slice the deviations stay below $\FeDevMax\,\sigma$ (\cref{fig:act}b); neighbouring slices see the same neutrons, so their deviations are correlated.
+
+\Cref{fig:act}b shows why splitting matters here.
+Few neutrons reach the back of the iron, so the error of an analogue run grows from \SI{\FeEpsAnAvant}{\percent} at the front to \SI{\FeEpsAnFond}{\percent} at the back.
+With splitting, the population is kept up in every layer and the error stays below \SI{\FeEpsSpFond}{\percent} at all depths.
+The total activation is the same in both modes, within \SI{\FeIntPct}{\percent}.
 
 % ================================================================== 6
 \section{Efficiency (task 2)}\label{sec:eff}
+
+To measure what splitting brings, I also ran the code in analogue mode, with all importances equal to 1, without sphere and with the largest sphere.
+These runs follow the physics without any biasing.
+They are the reference: their mean must agree with the splitting runs, which checks that splitting adds no bias, and comparing the figures of merit gives the gain.
 
 \begin{table}[H]
 \centering\small\sisetup{separate-uncertainty=false}
@@ -528,17 +531,15 @@ $T$ is the transport time of one run, the FOM is in \si{s^{-1}}.}\label{tab:fom}
 \label{fig:eff}
 \end{figure}
 
-For the counts in D, splitting improves the FOM by a factor \CGainZero{} without sphere and \CGainQuinze{} with the largest sphere, even though a run takes \SIrange{\tPlusQuinze}{\tPlusZero}{\percent} longer.
-For the deepest iron slice the gain is \FeGainZero{} and \FeGainQuinze.
-For the target, the FOM is lower with splitting (ratio \zGainZero{} and \zGainQuinze): nothing is biased before the door, so the time spent on the copies brings nothing for $z$.
+Splitting improves the FOM of $C$ by a factor \CGainZero, and that of the deepest iron slice by \FeGainZero{} to \FeGainQuinze.
+A run takes longer, because each neutron entering the door is followed as several copies, but the variance drops much more.
+For the target, splitting brings nothing, since nothing is biased before the door: its FOM is even slightly lower.
 
-\Cref{fig:eff}a compares the runs one by one.
-The analogue runs scatter about \EpsRatioAnSp{} times more than the splitting runs, as their own error bars predict.
-In an analogue run only \NthAnMin{} to \NthAnMax{} thermal neutrons reach D, against \NthSpMin{} to \NthSpMax{} with splitting.
+\Cref{fig:eff}a shows the effect run by run: the analogue values scatter much more than the splitting ones.
+In an analogue run, only a handful of thermal neutrons reach D, against about a hundred with splitting.
 
 \paragraph{Are the error bars reliable?}
-If the error $\varepsilon_r$ given by one run is correct, the spread of the 10 runs should be close to it.
-With 10 runs, the ratio between the two falls between \ChiBandeLo{} and \ChiBandeHi{} in \SI{95}{\percent} of cases.
+If the error $\varepsilon_r$ given by one run is correct, the spread of the 10 runs should be close to it. \Cref{tab:verif} compares the two.
 
 \begin{table}[H]
 \centering\small\sisetup{separate-uncertainty=false}
@@ -554,9 +555,8 @@ mode & $r$ (cm) & $\varepsilon_r$ & spread & ratio & $\varepsilon_r$ & spread & 
 \caption{Error given by a single run ($\varepsilon_r$, mean over the 10 runs) compared with the spread between the runs, both in \%.}\label{tab:verif}
 \end{table}
 
-In all cases the ratio stays between \RatioMin{} and \RatioMax, inside the expected band, so the error given by a single run can be trusted, with or without splitting.
-With the first scattering model this was not true for the analogue $C$: some runs had no thermal neutron in D at all and gave a too small error.
-With the corrected model, more epithermal neutrons reach D, and a single analogue run is now reliable.
+The ratio stays close to 1 in all cases. The deviations (between \RatioMin{} and \RatioMax) are normal with only 10 runs, since the spread itself is then only known to about \SI{\SpreadPrec}{\percent}.
+The error given by a single run can therefore be trusted, with or without splitting.
 
 % ================================================================== 7
 \section{Conclusions}

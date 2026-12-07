@@ -195,6 +195,7 @@ mac("CRatioSpMin", f"{sp['C_ratio'].min():.2f}")
 mac("CRatioSpMax", f"{sp['C_ratio'].max():.2f}")
 mac("CpSpMin", f"{sp['C_p'].min():.2f}")
 mac("zpMin", f"{S['z_p'].min():.2f}")
+mac("SpreadPrec", f"{100 / math.sqrt(2 * (sp.loc[0.0, 'n'] - 1)):.0f}")
 mac("ChiBandeLo", f"{math.sqrt(lo):.2f}")
 mac("ChiBandeHi", f"{math.sqrt(hi_):.2f}")
 
@@ -311,6 +312,12 @@ mac("FeCinqQuinzeSurZero", f"{t15 / t00:.2f}")
 mac("FeCinqBaisseQuinze", f"{100 * (1 - t15 / t00):.0f}")
 eps_all = prof[(prof["mode"] == "split") & (prof["reaction"] != "Fe56_MT103")]["eps_r"]
 mac("FeEpsSpMax", pct(eps_all.max()))
+fe55 = prof[prof["reaction"] == "Fe54_MT102"]
+dern = fe55[fe55["tranche"] == fe55["tranche"].max()]
+prem = fe55[fe55["tranche"] == 0]
+mac("FeEpsAnFond", pct(dern[dern["mode"] == "analogue"]["eps_r"].mean()))
+mac("FeEpsAnAvant", pct(prem[prem["mode"] == "analogue"]["eps_r"].mean()))
+mac("FeEpsSpFond", pct(dern[dern["mode"] == "split"]["eps_r"].mean()))
 # analogue contre splitting sur le profil Fe55 (tranche par tranche)
 dev = []
 for r in [0.0, 15.0]:
@@ -320,6 +327,7 @@ for r in [0.0, 15.0]:
 dev = np.array(dev)
 mac("FeDevMax", f"{np.abs(dev).max():.1f}")
 dint = []
+dpct = 0.0
 for r in [0.0, 15.0]:
     vals = {}
     for mode in ["analogue", "split"]:
@@ -327,7 +335,9 @@ for r in [0.0, 15.0]:
         pr = g.groupby("graine")["taux_par_cm"].sum() * dx
         vals[mode] = (pr.mean(), pr.std(ddof=1) / math.sqrt(len(pr)))
     dint.append(abs(vals["analogue"][0] - vals["split"][0]) / math.hypot(vals["analogue"][1], vals["split"][1]))
+    dpct = max(dpct, 100 * abs(vals["analogue"][0] / vals["split"][0] - 1))
 mac("FeIntSig", f"{max(dint):.1f}")
+mac("FeIntPct", f"{dpct:.1f}")
 mac("FeDevRms", f"{np.sqrt((dev ** 2).mean()):.2f}")
 
 # ------------------------------------------------------------------ spectre

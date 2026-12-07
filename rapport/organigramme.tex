@@ -8,9 +8,9 @@
   base/.default=66mm,
   moi/.style={base=#1, fill=white, line width=0.5pt},
   moi/.default=66mm,
-  ia/.style={base=#1, fill=aicol, line width=0.5pt},
+  ia/.style={base=#1, fill=white, double, double distance=1.2pt, line width=0.45pt},
   ia/.default=66mm,
-  debug/.style={base=#1, fill=white, line width=1.1pt, dash pattern=on 2.5pt off 1.2pt},
+  debug/.style={base=#1, fill=white, double, double distance=1.2pt, line width=0.45pt},
   debug/.default=66mm,
   dec/.style={base=#1, fill=white, line width=0.5pt, chamfered rectangle, chamfered rectangle xsep=2pt},
   dec/.default=40mm,
@@ -68,8 +68,4 @@
 % histoire suivante
 \draw[fl] ([yshift=-1mm]end.west) -- ++(-17mm,0) node[lab, below, pos=0.6] {next history} |- (src.west);
 
-% ---------------------------------------------------------------- legende
-\node[moi=50mm, anchor=north west, minimum height=5mm] (l1) at ([yshift=-5mm]post.south west) {written by M.~Ribant};
-\node[ia=50mm, below=1.5mm of l1, minimum height=5mm] (l2) {written with AI};
-\node[debug=50mm, below=1.5mm of l2, minimum height=5mm] (l3) {written by M.~Ribant, debugged with AI};
 \end{tikzpicture}

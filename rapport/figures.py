@@ -169,17 +169,16 @@ hc = [Line2D([], [], color="black", ls="-", marker="o", ms=3), Line2D([], [], co
 a.legend(hr + hc, [l for _, l, _ in reacs] + ["no sphere (filled)", "$r$ = 15 cm (open)"],
          loc="lower left", fontsize=6.3, ncol=2, columnspacing=1.0)
 a.set_ylim(3e-10, 1e-4)
-# panneau b : analogue / splitting pour Fe55
-for r, mk, mf, dx_ in [(0.0, "o", "black", -0.06), (15.0, "s", "white", 0.06)]:
-    ga = P[(P["mode"] == "analogue") & (P["r"] == r) & (P["reaction"] == "Fe54_MT102")].sort_values("tranche")
-    gs = P[(P["mode"] == "split") & (P["r"] == r) & (P["reaction"] == "Fe54_MT102")].sort_values("tranche")
-    q = ga["m"].values / gs["m"].values
-    dq = q * np.hypot(ga["sm"].values / ga["m"].values, gs["sm"].values / gs["m"].values)
-    b.errorbar(gs["x_milieu"].values + dx_, q, yerr=dq, fmt=mk, color="black", mfc=mf, ms=3, mew=0.7,
-               capsize=1.5, elinewidth=0.6, label="no sphere" if r == 0 else "$r$ = 15 cm")
-b.axhline(1, color="0.4", lw=0.6)
-b.set(xlabel="$x$ (cm)", ylabel=r"analogue / splitting ($^{55}$Fe)", xlim=(44.8, 55.2), ylim=(0.95, 1.05))
-b.legend(loc="upper left")
+# panneau b : erreur relative d'un run en fonction de la profondeur (Fe55)
+prof_b = pd.read_csv(f"{SRC}/profils_fe.csv")
+prof_b = prof_b[prof_b["reaction"] == "Fe54_MT102"]
+for mode, mk, mf, ls, lab in [("analogue", "s", "white", "--", "analogue"), ("split", "o", "black", "-", "splitting")]:
+    for r, gr in [(0.0, "black"), (15.0, "0.5")]:
+        g = prof_b[(prof_b["mode"] == mode) & (prof_b["r"] == r)].groupby("x_milieu")["eps_r"].mean() * 100
+        b.plot(g.index, g.values, marker=mk, ls=ls, color=gr, mfc=mf if gr == "black" else "white", ms=3, mew=0.7,
+               label=f"{lab}, " + ("no sphere" if r == 0 else "$r$ = 15 cm"))
+b.set(xlabel="$x$ (cm)", ylabel=r"$\varepsilon_r$ of one run, $^{55}$Fe (%)", xlim=(44.8, 55.2), ylim=(0, None))
+b.legend(loc="upper left", fontsize=6.3)
 fig.tight_layout(w_pad=1.2)
 fig.savefig("fig/activation.pdf")
 plt.close(fig)
