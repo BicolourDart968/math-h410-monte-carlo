@@ -116,7 +116,7 @@ ax.errorbar(np.array([0.0, 15.0]) + 0.4, an["z_m"] * 1e4, yerr=an["z_sm"] * 1e4,
             color="black", ms=4, capsize=2.5, label="analogue, mean of 10 runs")
 ax.plot([], [], ".", color="0.6", label="single runs ($10^7$ histories)")
 ax.set(xlabel="outer radius of the PE sphere $r$ (cm)", ylabel="capture in target $z$ ($10^{-4}$ per source n)",
-       xticks=RAYONS, xticklabels=["none", "3.5", "6", "8.5", "15"], ylim=(0, 3.1))
+       xticks=RAYONS, xticklabels=["none", "3.5", "6", "8.5", "15"], ylim=(0, 3.3))
 ax.legend(loc="upper right")
 fig.savefig("fig/capture_r.pdf")
 plt.close(fig)
@@ -197,8 +197,10 @@ for k, (mode, mk, mf, lab) in enumerate([("analogue", "s", "white", "analogue"),
         a.plot([11 * j + 0.5, 11 * j + 10.5], [m, m], color="0.5", lw=0.6, ls="--")
 a.set(xticks=[5.5, 16.5], xticklabels=["no sphere\n(runs 1 to 10)", "$r$ = 15 cm\n(runs 1 to 10)"],
       ylabel=r"$C$ per run ($10^{-6}$ per source n)")
+ymin = (res["C"] * (1 - res["eps_C"])).min() * 1e6
+ymax = (res["C"] * (1 + res["eps_C"])).max() * 1e6
+a.set_ylim(ymin - 0.05 * (ymax - ymin), ymax + 0.35 * (ymax - ymin))
 a.legend(loc="upper center", ncol=2)
-a.set_ylim(0.75, 2.6)
 a.set_title("(a) detector counts, one point per run", fontsize=9)
 # FOM
 import json

@@ -340,7 +340,7 @@ double Sigma_init(double E, const Materiau *m, const Isotope *iso, double Sig[NB
         Sig[k][1] = N * sigma_interp_b(&iso[k].cap, E, b) * BARN;
 
         double A = masse_iso[k]/M_NEUTRON;
-        if (E >= Ex_iso[k]*(A + 1.0)/A)
+        if (Ex_iso[k] > 0.0 && E >= Ex_iso[k]*(A + 1.0)/A)
             Sig[k][2] = N * sigma_interp_b(&iso[k].ine, E, b) * BARN;
 
         Sig[k][3] = N * sigma_interp_b(&iso[k].alpha, E, b) * BARN;
@@ -378,22 +378,35 @@ int type_inter(double p, double Sigma_iso[5]) {
 #define KT    0.0253   // eV, kT à 293 K
 #define E_TH  0.1      // eV, environ 4kT : en dessous le neutron est thermique
 
-//diffusion inélastique, Ex = 0 -> élastique
-void diffusion_inelastique(double A, double Ex, double *E, double *theta)
+//diffusion isotrope dans le centre de masse (syllabus PHYS-H406, eq. VII.1, VII.3, VII.7)
+//Ex = 0 -> elastique ; (u, v) : direction du neutron, tournee de l'angle de deviation
+void diffusion_inelastique(double A, double Ex, double *E, double *u, double *v)
 {
     double kappa = 1.0 - (A + 1.0)*Ex/(A*(*E));
     if (kappa < 0.0)    //sous le seuil, le niveau ne peut pas être excité
         kappa = 1.0;    //-> on traite le choc comme élastique
+    double Ap = A*sqrt(kappa);
 
-    double Ap   = A*sqrt(kappa);
-    double Emin = *E*(1.0 - Ap)*(1.0 - Ap)/((A + 1.0)*(A + 1.0));
-    double Emax = *E*(1.0 + Ap)*(1.0 + Ap)/((A + 1.0)*(A + 1.0));
-    *E = Emin + (Emax - Emin)*unif();
+    double mu_c = 2.0*unif() - 1.0;        //cosinus de deviation dans le c.d.m., uniforme
+    double d2 = 1.0 + Ap*Ap + 2.0*Ap*mu_c; //(A+1)^2 E'/E
+    *E *= d2/((A + 1.0)*(A + 1.0));
 
-    if (*E < E_TH)      //thermique : énergie tirée dans la maxwellienne (flux) du milieu
+    if (*E < E_TH) {    //thermique : énergie tirée dans la maxwellienne (flux), direction isotrope
         *E = -KT*log(unif()*unif());
+        double phi = 2.0*M_PI*unif();
+        *u = cos(phi);
+        *v = sin(phi);
+        return;
+    }
 
-    *theta = 2.0*M_PI*unif();
+    double mu_l = (1.0 + Ap*mu_c)/sqrt(d2); //cosinus de deviation dans le labo
+    double s = sqrt(fmax(0.0, 1.0 - mu_l*mu_l));
+    if (unif() < 0.5) s = -s;              //2D : deviation a gauche ou a droite
+    double u2 = mu_l*(*u) - s*(*v);
+    double v2 = s*(*u) + mu_l*(*v);
+    double nrm = sqrt(u2*u2 + v2*v2);
+    *u = u2/nrm;
+    *v = v2/nrm;
 }
 
 double eps(double E, long *n_th, long *n_epi, long *n_rap) {

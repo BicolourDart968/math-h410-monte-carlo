@@ -214,9 +214,7 @@ int main(int argc, char **argv)
                     if (interraction == 0 || interraction == 2) {
                         double A  = masse_iso[id_iso]/M_NEUTRON;
                         double Ex = (interraction == 2) ? Ex_iso[id_iso] : 0.0;
-                        diffusion_inelastique(A, Ex, &n.E, &theta);
-                        n.u = cos(theta);
-                        n.v = sin(theta);
+                        diffusion_inelastique(A, Ex, &n.E, &n.u, &n.v);
                         j_avant = j;
                         continue;
                     }

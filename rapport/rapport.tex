@@ -145,28 +145,28 @@ For borated PE, the volumes of PE and boron ($\rho=\SI{2.32}{g/cm^3}$) are assum
 
 \paragraph{Nuclear data.}
 The cross sections come from ENDF/B-VIII.0~\cite{endf}, downloaded from JANIS~\cite{janis} as pointwise tables with the resonances reconstructed, and are interpolated linearly.
-The transport uses elastic scattering, radiative capture, (n,$\alpha$) on $^{10}$B and inelastic scattering on $^{12}$C and $^{56}$Fe.
+The transport uses elastic scattering, radiative capture, (n,$\alpha$) on $^{10}$B and inelastic scattering on $^{56}$Fe.
 The data for $^{54}$Fe, $^{58}$Fe and $^{56}$Fe(n,p) are only used to score the activation.
 
-We checked a few values in the tables.
+I checked a few values in the tables.
 The gold capture resonance required by the statement is present, with a peak of \SI{\AuResSig}{\barn} at \SI{\AuResE}{eV}.
-At \SI{0.0253}{eV} we find \SI{\AuTh}{\barn} for capture in gold, \SI{\CdTh}{\barn} for $^{113}$Cd and \SI{\BTh}{\barn} for $^{10}$B(n,$\alpha$).
-For H, C and Fe, the reactions we keep add up to the total cross section.
+At \SI{0.0253}{eV} I find \SI{\AuTh}{\barn} for capture in gold, \SI{\CdTh}{\barn} for $^{113}$Cd and \SI{\BTh}{\barn} for $^{10}$B(n,$\alpha$).
+For H, C and Fe, the reactions I keep add up to the total cross section up to \SI{3}{MeV}.
 
 % ================================================================== 2
 \section{Assumptions and simplifications}
 \begin{itemize}[itemsep=3pt]
-\item The problem is in 2D, as asked. The spheres become rings, and the target and D become discs. Flight directions are drawn uniformly in the plane.
-\item Scattering is isotropic in the laboratory frame (statement). The energy after a collision is drawn uniformly between its kinematic limits, so the average energy loss stays correct.
-\item Inelastic scattering only uses the first excited level of $^{12}$C (\SI{4.44}{MeV}) and $^{56}$Fe (\SI{0.85}{MeV}). Only \SI{\SrcSupDeux}{\percent} of the source neutrons are above \SI{2}{MeV}, so higher levels hardly matter.
+\item The problem is in 2D, as asked. The spheres become rings, and the target and D become discs. All directions are in the plane.
+\item Scattering is isotropic in the centre-of-mass frame, as in the reactor physics course~\cite[§VII.2]{syllabus}. The energy and the deflection angle are both computed from the same centre-of-mass angle. In 2D, the neutron is deflected to the left or to the right with equal probability.
+\item Inelastic levels with a threshold above \SI{2}{MeV} are neglected, since only \SI{\SrcSupDeux}{\percent} of the source neutrons are above \SI{2}{MeV}. Only the first level of $^{56}$Fe is kept (\SI{0.85}{MeV}, threshold \SI{0.86}{MeV}). The first level of $^{12}$C (threshold \SI{4.81}{MeV}) is not used. For $^{56}$Fe, the total inelastic cross section is used, so above \SI{2.12}{MeV}, where the next levels open, the energy loss is underestimated. This concerns at most \SI{\FeInelHaut}{\percent} of the inelastic collisions in the iron.
 \item Au, Cd and B have no inelastic data in the code. Their total cross section is then too small by up to \SI{\ManqueAu}{\percent} around \SI{1}{MeV}, but the target and the Cd sheet are too thin for this to matter.
 \item In the transport, all the iron is treated as $^{56}$Fe. $^{54}$Fe and $^{58}$Fe only appear in the activation scores.
 \item $^{13}$C and deuterium are neglected.
-\item Below \SI{0.1}{eV}, the energy of a neutron is redrawn from a Maxwellian spectrum at room temperature. There is no $S(\alpha,\beta)$ treatment for hydrogen in polyethylene.
-\item The ``\SI{1}{mm} thick cylinder'' has no obvious 2D equivalent. We model the target as a disc of \SI{1}{mm} diameter. It is black at the \SI{4.9}{eV} resonance (mean free path \SI{\AuLpmRes}{\micro m}) but partly transparent to thermal neutrons (\SI{\AuLpmTh}{mm}).
+\item Below \SI{0.1}{eV}, the target nuclei can no longer be taken at rest. The energy of the neutron is then redrawn from a Maxwellian spectrum at room temperature and its direction is drawn isotropically. There is no $S(\alpha,\beta)$ treatment for hydrogen in polyethylene.
+\item The ``\SI{1}{mm} thick cylinder'' has no obvious 2D equivalent. I model the target as a disc of \SI{1}{mm} diameter. It is black at the \SI{4.9}{eV} resonance (mean free path \SI{\AuLpmRes}{\micro m}) but partly transparent to thermal neutrons (\SI{\AuLpmTh}{mm}).
 \item Only radiative capture is counted in the target (statement).
 \item The target stays in place when the spectrum is scored. It covers only \SI{\FracCible}{\percent} of the scoring disc.
-\item The size of the box behind the door is not given. We take it up to $x=\SI{80}{cm}$.
+\item The size of the box behind the door is not given. I take it up to $x=\SI{80}{cm}$.
 \item D is empty in the transport. Its absorption is taken into account by lowering the neutron weight each time a count is scored (\cref{sec:det}).
 \item The source spectrum is cut at \SI{10}{MeV}, which removes \SI{\SrcPerte}{\percent} of the neutrons.
 \end{itemize}
@@ -177,11 +177,12 @@ For H, C and Fe, the reactions we keep add up to the total cross section.
 \subsection{Approach}
 The code was written step by step.
 The first version was fully analogue and already gave tasks (a) and (b).
-It showed that the counts in D were the hard part: in a run of \NHist{} histories, only \NthAnMin{} to \NthAnMax{} thermal neutrons reach D, and these few neutrons decide the result.
-We therefore added splitting and Russian roulette in the door.
+It showed that the counts in D were the hard part: in a run of \NHist{} histories, only a few thermal neutrons reach D, and these few neutrons make a large part of the spread between runs.
+I therefore added splitting and Russian roulette in the door.
 The activation profile and the spectrum came last, both with a track-length estimator.
+Finally, I replaced a first scattering model, which drew the new direction uniformly in the laboratory, by the centre-of-mass kinematics of the reactor physics course.
 
-After each change in the code, we checked that $z$ had not moved.
+After each change in the code, I checked that $z$ had not moved.
 The capture in the target does not depend on what happens in the door, so a change in $z$ points to a bug.
 
 \subsection{Source sampling}
@@ -219,7 +220,7 @@ This is needed for the splitting and for the activation scores.
 \caption{Free flight (\texttt{main.c}; \texttt{region}, \texttt{prochaine\_coupure})}\label{alg:vol}
 \small
 \begin{algorithmic}
-\Require neutron $(x,y,\theta,E,W)$, $\tau=-\ln\xi$
+\Require neutron $(x,y,u,v,E,W)$, $\tau=-\ln\xi$
 \While{the neutron is inside the geometry}
   \State $d\gets$ distance to the next boundary
   \If{the region is empty (vacuum or D)} move to the boundary; apply \cref{alg:split}; \textbf{continue}
@@ -235,42 +236,56 @@ This is needed for the splitting and for the activation scores.
 
 \subsection{Collision}
 A collision is sampled in two steps: first the isotope $k$, with probability $\Sigma_k/\Sigma_t$, then the reaction, with probability $\Sigma_{k,r}/\Sigma_k$.
-After elastic or inelastic scattering on a nucleus of mass number $A$, the new energy is drawn uniformly between $E_{\min}$ and $E_{\max}$:
-\begin{equation}
-E_{\min,\max}=E\,\frac{(1\mp A')^2}{(A+1)^2},\qquad A'=A\sqrt{1-\frac{(A+1)E_x}{A\,E}},
-\end{equation}
-where $E_x$ is the excitation energy of the level ($E_x=0$ for elastic scattering).
 Capture and (n,$\alpha$) stop the neutron.
+
+For elastic and inelastic scattering, I follow the kinematics of the reactor physics course~\cite[§VII.2]{syllabus}.
+Scattering is isotropic in the centre-of-mass frame, so I draw the cosine of the deflection angle in this frame, $\mu_c$, uniformly in $[-1,1]$.
+The energy after the collision and the cosine of the deflection angle in the laboratory both follow from $\mu_c$:
+\begin{equation}
+\frac{E'}{E}=\frac{1+A'^2+2A'\mu_c}{(A+1)^2},\qquad
+\mu_L=\frac{1+A'\mu_c}{\sqrt{1+A'^2+2A'\mu_c}},\qquad
+A'=A\sqrt{1-\frac{(A+1)E_x}{A\,E}},
+\end{equation}
+where $E_x$ is the excitation energy of the level ($E_x=0$ and $A'=A$ for elastic scattering).
+The energy and the angle are linked: a neutron that loses little energy is only slightly deflected.
+On hydrogen, the neutron never goes backwards and $\langle\mu_L\rangle=2/(3A)\approx2/3$.
+The direction of the neutron is then rotated by the angle $\arccos\mu_L$, to the left or to the right.
+
+Below \SI{0.1}{eV}, the energy is redrawn from a Maxwellian spectrum and the direction is drawn isotropically.
 
 \begin{algorithm}[H]
 \caption{Collision (\texttt{interaction\_iso}, \texttt{type\_inter}, \texttt{diffusion\_inelastique})}\label{alg:col}
 \small
 \begin{algorithmic}
-\Require $E$, material
+\Require $E$, direction $(u,v)$, material
 \State call rng: choose the isotope $k$ with probability $\Sigma_k/\Sigma_t$
 \State call rng: choose the reaction (elastic, capture, inelastic, (n,$\alpha$)) with probability $\Sigma_{k,r}/\Sigma_k$
 \If{scattering}
-  \State call rng: $E'$ uniform in $[E_{\min},E_{\max}]$
-  \State \textbf{if} $E'<\SI{0.1}{eV}$: call rng twice, $E'\gets-kT\ln(\xi_1\xi_2)$
-  \State call rng: $\theta\gets2\pi\xi$
+  \State call rng: $\mu_c\gets2\xi-1$; \quad $E'\gets E\,(1+A'^2+2A'\mu_c)/(A+1)^2$
+  \If{$E'<\SI{0.1}{eV}$}
+    \State call rng: $E'\gets-kT\ln(\xi_1\xi_2)$; \quad call rng: new direction at angle $2\pi\xi$
+  \Else
+    \State $\mu_L\gets(1+A'\mu_c)/\sqrt{1+A'^2+2A'\mu_c}$
+    \State call rng: rotate $(u,v)$ by $+\arccos\mu_L$ or $-\arccos\mu_L$
+  \EndIf
 \Else
   \State \textbf{if} capture in the target: $T\gets T+W$ \Comment{task (a)}
   \State end of this neutron
 \EndIf
-\Ensure $(E',\theta)$, or end of the neutron
+\Ensure $E'$ and new direction, or end of the neutron
 \end{algorithmic}
 \end{algorithm}
 
 \subsection{Splitting and Russian roulette in the door}\label{sec:split}
 Detector D sits behind \SI{15}{cm} of borated polyethylene and iron.
 In an analogue run, about \NepiAn{} epithermal neutrons reach it, but only \NthAnMoy{} thermal ones on average.
-A thermal neutron counts nine times more than an epithermal one, so the result of a run depends mostly on how many thermal neutrons happened to arrive.
+A thermal neutron counts nine times more than an epithermal one, so these few thermal neutrons make \SI{\ThCShare}{\percent} of $C$ but \SI{\ThVarShare}{\percent} of its variance.
 Splitting increases the number of neutrons that cross the door, without changing the expected result~\cite[§4.2.4]{notes}.
 
 The door is cut into 7 layers (\cref{fig:geo}b).
 Layer $k$ gets the importance $I_k=P_0/P_k$, where $P_k$ is the weight entering the layer in an analogue run.
 With this choice, every layer receives roughly the same number of neutrons.
-The ratios $P_0/P_k$ were almost the same without sphere and with the largest sphere, so we use the same importances in all cases.
+The ratios $P_0/P_k$ were almost the same without sphere and with the largest sphere, so I use the same importances in all cases.
 Outside the door $I=1$, so the region of the target stays analogue.
 
 When a neutron goes from one layer to the next, the code computes $m=I_\text{new}/I_\text{old}$.
@@ -298,7 +313,7 @@ All the copies of a history add their scores together before $S_1$ and $S_2$ are
 
 \subsection{Counts in the detector}\label{sec:det}
 D is empty in the simulation.
-Each time a neutron enters D, we score its expected count $W\varepsilon(E)$ and the neutron continues with the weight $W(1-\varepsilon)$.
+Each time a neutron enters D, I score its expected count $W\varepsilon(E)$ and the neutron continues with the weight $W(1-\varepsilon)$.
 The efficiency $\varepsilon$ is 0.9 below \SI{0.125}{eV}, 0.1 up to \SI{10}{eV} and 0.001 above.
 
 \begin{algorithm}[H]
@@ -349,8 +364,8 @@ For each score $x_h$ of history $h$, the code sums $S_1=\sum x_h$ and $S_2=\sum 
 where $T$ is the transport time of the run.
 
 Each case is run 10 times with different seeds.
-We give the mean of the 10 runs, with the spread of the runs divided by $\sqrt{10}$ as uncertainty.
-Comparing this spread with the $\varepsilon_r$ of a single run tells us whether $\varepsilon_r$ can be trusted (\cref{sec:eff}).
+I give the mean of the 10 runs, with the spread of the runs divided by $\sqrt{10}$ as uncertainty.
+Comparing this spread with the $\varepsilon_r$ of a single run shows whether $\varepsilon_r$ can be trusted (\cref{sec:eff}).
 
 The history loop runs in parallel with OpenMP, with one random number generator (xoshiro256**~\cite{xoshiro}) per thread.
 The code is compiled with \texttt{-O3 -march=native}, which is about \SI{30}{\percent} faster than \texttt{-O2}.
@@ -415,6 +430,7 @@ The error bars are smaller than the markers.}
 \end{figure}
 
 The capture is highest with the sphere of \SI{\zDmax}{cm} diameter, \zRatioMax{} times more than without sphere.
+The \SI{17}{cm} sphere gives almost the same value, only \SI{\zHuitBaisse}{\percent} lower.
 A single run already gives an uncertainty between \SI{\zEpsMin}{\percent} and \SI{\zEpsMax}{\percent}.
 
 The spectrum of \cref{fig:spec} explains this shape.
@@ -446,11 +462,12 @@ Mode & $r$ (cm) & $C$ & $\varepsilon_r$ one run (\%) & spread (\%) & err.\ mean 
 The last column gives the range, over the 10 runs, of the number of thermal neutrons entering D.}\label{tab:C}
 \end{table}
 
-$C$ hardly depends on the sphere: the largest one lowers it by \SI{\CBaisseQuinze}{\percent}.
-With splitting, a single run gives an uncertainty of \SIrange{\CEpsSplitMin}{\CEpsSplitMax}{\percent}, far below the \SI{15}{\percent} target.
+The sphere has no measurable effect on $C$: with the largest one, $C$ changes by \SI{\CBaisseQuinze}{\percent}, within $\CDiffSig\,\sigma$.
+What happens at the centre of the cavity does not change the neutrons that reach D.
+With splitting, a single run gives an uncertainty of about \SI{\CEpsSplitMax}{\percent}, far below the \SI{15}{\percent} target.
 
-The analogue and splitting means agree within $\num{\CEcartSigQuinze}\,\sigma$, so the splitting does not bias $C$.
-The error given by a single analogue run, however, should not be trusted (\cref{sec:eff}).
+The analogue and splitting means agree within $\CEcartMax\,\sigma$, so the splitting does not bias $C$.
+A single analogue run gives \SIrange{\CEpsAnMin}{\CEpsAnMax}{\percent}, which also meets the target, but at a much higher cost (\cref{sec:eff}).
 
 \subsection{Task (c): activation profile of the iron}
 
@@ -482,7 +499,9 @@ $^{54}$Fe(n,p) is about \RapportNgNpAvant{} times smaller at the front, but it d
 $^{56}$Fe(n,p) has a threshold around \SI{3}{MeV} and gives no measurable signal: the source emits only \SI{\SrcSupDeux}{\percent} of its neutrons above \SI{2}{MeV}.
 
 The largest sphere lowers the $^{55}$Fe activation by only \SI{\FeCinqBaisseQuinze}{\percent}.
-Each slice is known to better than \SI{\FeEpsSpMax}{\percent} with a single run, and the analogue profiles agree with the splitting ones (\cref{fig:act}b).
+Each slice is known to better than \SI{\FeEpsSpMax}{\percent} with a single run.
+The total activation of the analogue and splitting runs agrees within $\FeIntSig\,\sigma$.
+Slice by slice the deviations stay below $\FeDevMax\,\sigma$ (\cref{fig:act}b); neighbouring slices see the same neutrons, so their deviations are correlated.
 
 % ================================================================== 6
 \section{Efficiency (task 2)}\label{sec:eff}
@@ -508,14 +527,13 @@ $T$ is the transport time of one run, the FOM is in \si{s^{-1}}.}\label{tab:fom}
 \label{fig:eff}
 \end{figure}
 
-For the counts in D, splitting improves the FOM by a factor \CGainZero{} without sphere and \CGainQuinze{} with the largest sphere, while a run takes only \SIrange{\tPlusZero}{\tPlusQuinze}{\percent} longer.
+For the counts in D, splitting improves the FOM by a factor \CGainZero{} without sphere and \CGainQuinze{} with the largest sphere, even though a run takes \SIrange{\tPlusQuinze}{\tPlusZero}{\percent} longer.
 For the deepest iron slice the gain is \FeGainZero{} and \FeGainQuinze.
-For the target there is no gain, which is expected since nothing is biased before the door.
+For the target, the FOM is lower with splitting (ratio \zGainZero{} and \zGainQuinze): nothing is biased before the door, so the time spent on the copies brings nothing for $z$.
 
-\Cref{fig:eff}a shows the problem of the analogue runs.
-In each run, between \NthAnMin{} and \NthAnMax{} thermal neutrons reach D, and $C$ follows this number closely.
-A run without thermal neutron gives a $C$ that is too low, and also an uncertainty that looks too good.
-The mean of 10 runs is still correct, but a single run is not.
+\Cref{fig:eff}a compares the runs one by one.
+The analogue runs scatter about \EpsRatioAnSp{} times more than the splitting runs, as their own error bars predict.
+In an analogue run only \NthAnMin{} to \NthAnMax{} thermal neutrons reach D, against \NthSpMin{} to \NthSpMax{} with splitting.
 
 \paragraph{Are the error bars reliable?}
 If the error $\varepsilon_r$ given by one run is correct, the spread of the 10 runs should be close to it.
@@ -535,31 +553,34 @@ mode & $r$ (cm) & $\varepsilon_r$ & spread & ratio & $\varepsilon_r$ & spread & 
 \caption{Error given by a single run ($\varepsilon_r$, mean over the 10 runs) compared with the spread between the runs, both in \%.}\label{tab:verif}
 \end{table}
 
-With splitting, the ratio stays between \zRatioSpMin{} and \CRatioSpMax, so the error given by one run can be used.
-For the analogue $C$, the ratio is \CRatioAnZero{} and \CRatioAnQuinze{}: a single analogue run underestimates its own error.
+In all cases the ratio stays between \RatioMin{} and \RatioMax, inside the expected band, so the error given by a single run can be trusted, with or without splitting.
+With the first scattering model this was not true for the analogue $C$: some runs had no thermal neutron in D at all and gave a too small error.
+With the corrected model, more epithermal neutrons reach D, and a single analogue run is now reliable.
 
 % ================================================================== 7
 \section{Conclusions}
 
 All the tasks are done with \NHistCas{} histories per case, and a single run of \NHist{} histories already meets the \SI{15}{\percent} target.
 
-The capture in the target is highest with the \SI{\zDmax}{cm} sphere.
+The capture in the target is highest with the \SI{\zDmax}{cm} and \SI{17}{cm} spheres.
 Without sphere, the cadmium lining leaves only epithermal neutrons at the target, so the gold captures through its resonance.
 
 Splitting and roulette in the door worked as expected.
-They improve the FOM of $C$ by a factor \CGainQuinze{} to \CGainZero{} and make the error of a single run reliable, without biasing the results.
+They improve the FOM of $C$ by a factor \CGainZero{} and that of the deepest iron slice by \FeGainZero{} to \FeGainQuinze, without biasing the results.
 
 The implementation did not work right away.
 At first, the borders of the layers were not treated as boundaries in the flight, so two layers stayed empty; a counter of the weight in each layer showed it.
 The random rounding of the number of copies was also inverted.
 The non-regression test on $z$ caught a third bug, in the geometry.
+Finally, the first scattering model drew the new direction uniformly in the laboratory frame, without the link between angle and energy loss. Correcting it made the polyethylene more transparent: $C$ rose by \SI{\CHausseModele}{\percent} and $z$ with the largest sphere was multiplied by \zQuinzeModele.
 
-The code could still be improved with implicit capture, a source biased towards the door for task (b), an $S(\alpha,\beta)$ treatment of hydrogen, inelastic data for Au and Cd, and all the iron isotopes in the transport.
+The code could still be improved with implicit capture, a source biased towards the door for task (b), an $S(\alpha,\beta)$ treatment of hydrogen, all the inelastic levels of iron, inelastic data for Au and Cd, and all the iron isotopes in the transport.
 
 % ================================================================== refs
 \begin{thebibliography}{9}\small
 \bibitem{notes} MATH-H401/H507 \emph{Monte Carlo Methods}, lecture notes (chapters I--IV), ULB, 2026--2027.
 \bibitem{enonce} MATH-H410 \emph{Project assignment}, AY 2026/27, ULB.
+\bibitem{syllabus} PHYS-H406 \emph{Nuclear Reactor Physics}, syllabus, ULB, 2026--2027.
 \bibitem{endf} D.A.~Brown et al., ENDF/B-VIII.0, \emph{Nuclear Data Sheets} 148 (2018) 1--142.
 \bibitem{janis} OECD-NEA, JANIS web, \url{https://www.oecd-nea.org/janisweb/}.
 \bibitem{iupac} M.~Berglund, M.E.~Wieser, Isotopic compositions of the elements 2009, \emph{Pure Appl.\ Chem.} 83 (2011) 397--410.

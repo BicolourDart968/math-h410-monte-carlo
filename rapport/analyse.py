@@ -159,6 +159,25 @@ hi = ra[ra["n_th"] >= 5]
 mac("EpsManyThMin", pct(hi["eps_C"].min()))
 mac("NRunsManyTh", f"{len(hi):d}")
 
+# part des thermiques dans C et dans sa variance (runs analogues sans sphere, poids 1)
+g0 = ra[ra["r"] == 0.0]
+c_th, c_ep, c_fa = 0.9 * g0["n_th"].mean(), 0.1 * g0["n_epi"].mean(), 1e-3 * g0["n_rap"].mean()
+v_th, v_ep, v_fa = 0.81 * g0["n_th"].mean(), 0.01 * g0["n_epi"].mean(), 1e-6 * g0["n_rap"].mean()
+mac("ThCShare", f"{100 * c_th / (c_th + c_ep + c_fa):.0f}")
+mac("ThVarShare", f"{100 * v_th / (v_th + v_ep + v_fa):.0f}")
+ec = [abs((an.loc[r, "C_m"] - sp.loc[r, "C_m"]) / math.hypot(an.loc[r, "C_sm"], sp.loc[r, "C_sm"])) for r in [0.0, 15.0]]
+mac("CEcartMax", f"{max(ec):.1f}")
+mac("zHuitBaisse", f"{100 * (1 - sp.loc[8.5, 'z_m'] / sp.loc[6.0, 'z_m']):.1f}")
+mac("EpsRatioAnSp", f"{an['C_eps_ann'].mean() / sp.loc[[0.0, 15.0], 'C_eps_ann'].mean():.0f}")
+
+# comparaison avec le premier modele de diffusion (direction uniforme dans le labo)
+import os
+if os.path.exists("resultats_premier_modele.csv"):
+    old = pd.read_csv("resultats_premier_modele.csv")
+    o = old[old["mode"] == "split"].groupby("r")[["z", "C"]].mean()
+    mac("CHausseModele", f"{100 * (sp.loc[0.0, 'C_m'] / o.loc[0.0, 'C'] - 1):.0f}")
+    mac("zQuinzeModele", f"{sp.loc[15.0, 'z_m'] / o.loc[15.0, 'z']:.1f}")
+
 # dispersion observee contre erreur annoncee (tous les cas)
 rat = pd.concat([S["z_ratio"], S["C_ratio"]])
 mac("RatioMin", f"{rat.min():.2f}")
@@ -300,6 +319,15 @@ for r in [0.0, 15.0]:
     dev += list((a["m"].values - s_["m"].values) / np.hypot(a["sm"].values, s_["sm"].values))
 dev = np.array(dev)
 mac("FeDevMax", f"{np.abs(dev).max():.1f}")
+dint = []
+for r in [0.0, 15.0]:
+    vals = {}
+    for mode in ["analogue", "split"]:
+        g = prof[(prof["mode"] == mode) & (prof["r"] == r) & (prof["reaction"] == "Fe54_MT102")]
+        pr = g.groupby("graine")["taux_par_cm"].sum() * dx
+        vals[mode] = (pr.mean(), pr.std(ddof=1) / math.sqrt(len(pr)))
+    dint.append(abs(vals["analogue"][0] - vals["split"][0]) / math.hypot(vals["analogue"][1], vals["split"][1]))
+mac("FeIntSig", f"{max(dint):.1f}")
 mac("FeDevRms", f"{np.sqrt((dev ** 2).mean()):.2f}")
 
 # ------------------------------------------------------------------ spectre
@@ -441,6 +469,14 @@ mac("ManqueBdix", pct(mq["B10"], 1))
 mac("ManqueBdixDeux", pct(manque("B10", [2, 102, 107], 2e6), 0))
 mac("ManqueCdMin", pct(min(mq_cd), 0))
 mac("ManqueCdMax", pct(max(mq_cd), 0))
+
+# part des chocs inelastiques dans le fer au-dessus de l'ouverture du 2e niveau (2.12 MeV),
+# pondere par le spectre source (borne haute : le flux dans la porte est plus mou)
+Ef4, s4f = lit("Fe56_MT4")
+Eg = np.linspace(1e-6, 10, 200001)
+wg = 13.287 * Eg ** 1.05 * np.exp(-Eg / 0.28) * np.interp(Eg * 1e6, Ef4, s4f, left=0.0)
+m1, m2 = Eg >= 0.862, Eg >= 2.12
+mac("FeInelHaut", f"{100 * np.trapezoid(wg[m2], Eg[m2]) / np.trapezoid(wg[m1], Eg[m1]):.0f}")
 
 # ------------------------------------------------------------------ geometrie / importances
 imp = [1.0, 1.0, 2.75, 8.85, 11.6, 15.3, 20.3, 27.2, 39.0]

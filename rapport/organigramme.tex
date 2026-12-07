@@ -30,7 +30,7 @@
 \node[debug, below=of pop] (geo) {\texttt{region}, \texttt{prochaine\_coupure}: region and distance $d$ to next boundary};
 \node[dec, below=of geo] (med) {material in region?};
 \node[moi, below=of med] (fly) {\textbf{Alg.~2} $s=\tau/\Sigma_t$; if $d<s$: move to boundary, $\tau\mathrel{-}=\Sigma_t d$};
-\node[moi, below=of fly] (col) {\textbf{Alg.~3} collision: isotope, reaction, new $(E,\theta)$};
+\node[ia, below=of fly] (col) {\textbf{Alg.~3} collision: isotope, reaction, scattering in the c.o.m.\ frame};
 \node[dec, below=of col] (cap) {capture or (n,$\alpha$)?};
 \node[dec, below=of cap] (stk) {stack empty?};
 \node[moi, below=of stk] (end) {end of history: add scores to $S_1$, $S_2$ (\textbf{Alg.~7})};

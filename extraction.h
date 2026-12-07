@@ -73,9 +73,9 @@ typedef struct {
     double N[NB_ISO];      //[cm^-3], 0 si l'isotope n'est pas dans le materiau
 } Materiau;
 
-//premier niveau excité de chaque isotope [eV], 0 = pas d'inélastique
+//premier niveau excité [eV], 0 = pas d'inélastique
+//seuls les niveaux de seuil < 2 MeV sont gardés : le premier de Fe56 (seuil 0.86 MeV), pas C12 (4.81 MeV)
 const double Ex_iso[NB_ISO] = {
-    [I_C12]  = 4.4389e6,
     [I_FE56] = 0.8468e6,
 };
 
