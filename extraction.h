@@ -38,7 +38,7 @@ static const double ab_cd[8] = {   //Cd106 ... Cd116
 };
 
 static const char *noms_iso[NB_ISO] = {
-    "H1", "C12", "B10", "B11", "Fe56", "Au197",
+    "H1", "C12", "B10", "B11", "FeNat", "Au197",
     "Cd106", "Cd108", "Cd110", "Cd111", "Cd112", "Cd113", "Cd114", "Cd116"
 };
 
@@ -81,7 +81,7 @@ const double Ex_iso[NB_ISO] = {
 
 //masses atomiques relatives [u], meme ordre que l'enum (NIST, AME2012)
 static const double masse_iso[NB_ISO] = {
-    1.00782503223, 12.0, 10.01293695, 11.00930536, 55.93493633, 196.96656879,
+    1.00782503223, 12.0, 10.01293695, 11.00930536, 55.845, 196.96656879,
     105.9064599, 107.9041834, 109.90300661, 110.90418287, 111.90276287,
     112.90440813, 113.90336509, 115.90476315
 };
@@ -111,8 +111,8 @@ static void init_materiaux(Materiau *mat)
     mat[MAT_PE_BORE].N[I_B10] = N_b * AB_B10;
     mat[MAT_PE_BORE].N[I_B11] = N_b * AB_B11;
 
-    //fer : pour le transport, Fe56 porte toute la densite du fer naturel
-    //(Fe54, Fe57, Fe58 ont des sections du meme ordre, 8 % des atomes)
+    //fer naturel : tables FeNat (Fe54, Fe56, Fe57, Fe58 ponderes par les abondances,
+    //construites par construit_fenat.py) ; inelastique : premier niveau de Fe56
     mat[MAT_FE].nom = "Fe";
     mat[MAT_FE].rho = RHO_FE;
     mat[MAT_FE].N[I_FE56] = RHO_FE * NA / MM_FE;
