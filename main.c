@@ -81,7 +81,7 @@ int main(int argc, char **argv)
     for (int i = 0; i <= M; i++)
         F[i] /= norme;
 
-    long n_touche = 0;
+
     long n_target = 0;
     long n_th = 0;
     long n_epi = 0;
@@ -95,7 +95,7 @@ int main(int argc, char **argv)
     double P2[NB_SP] = {0};
 
 #ifdef _OPENMP
-    #pragma omp parallel reduction(+:n_touche, n_target, n_th, n_epi, n_rap, S1, S2, T1, T2, A1[:NB_ACT*NB_FE], A2[:NB_ACT*NB_FE], P1[:NB_SP], P2[:NB_SP])
+    #pragma omp parallel reduction(+:n_target, n_th, n_epi, n_rap, S1, S2, T1, T2, A1[:NB_ACT*NB_FE], A2[:NB_ACT*NB_FE], P1[:NB_SP], P2[:NB_SP])
 #endif
     {
 #ifdef _OPENMP
@@ -136,11 +136,7 @@ int main(int argc, char **argv)
                 int c = couche(n.x, n.y);
 
                 while (j != R_SORTIE) {
-                    if (j == R_CIBLE && !touche) {
-                        touche = 1;
-                        n_touche++;
-                    }
-                    else if (j == R_DETECTEUR && j_avant != R_DETECTEUR) {
+                     if (j == R_DETECTEUR && j_avant != R_DETECTEUR) {
                         double e = eps(n.E, &n_th, &n_epi, &n_rap);
                         S_hist += n.W*e;
                         n.W *= 1.0 - e;
@@ -169,7 +165,11 @@ int main(int argc, char **argv)
 
                     double s = tau/Sigma_t;
 
-                    score_spectre(&n, (d < s) ? d : s, P_hist);
+                    double l = (d < s) ? d : s;
+                    score_spectre(&n, l, P_hist);
+
+                    if(j == R_CIBLE)
+                        T_target += n.W* l * Sigma_iso[I_AU197][1];
 
                     //tache c : estimateur longueur de trace dans le fer
                     //les bords des tranches sont des coupures, le segment reste dans une tranche
@@ -217,10 +217,7 @@ int main(int argc, char **argv)
                         diffusion_inelastique(A, Ex, &n.E, &n.u, &n.v);
                         j_avant = j;
                         continue;
-                    }
-
-                    if (interraction == 1 && j == R_CIBLE)
-                        T_target += n.W;
+                    }   
 
                     j_avant = j;
                     break;   //capture ou (n,alpha) : ce neutron est fini, on passe au suivant
@@ -319,11 +316,3 @@ int main(int argc, char **argv)
     libere_activation();
     return 0;
 }
-
-/*Résultats :
-a) sans sphère : proba = 0.001754
-    rayon 3.5cm : prona = 0.005440
-    r = 6cm : 0.006207
-    r = 8.5cm : 0.004442
-    r = 15 : Proba target : 0.001010
-    */

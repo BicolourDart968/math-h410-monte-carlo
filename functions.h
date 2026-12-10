@@ -186,22 +186,41 @@ static double prochaine_coupure(double x, double y, double ux, double uy)
     double d = INFINITY;
 
     if (ux != 0.0) {
+        double iux = 1.0/ux;   //une division au lieu de 40
+
         for (size_t i = 0; i < sizeof lig_x / sizeof *lig_x; i++) {
-            double t = (lig_x[i] - x) / ux;
+            double t = (lig_x[i] - x)*iux;
             if (t > EPSILON_GEOM && t < d) d = t;
         }
-        for (int k = 0; k <= NB_COUCHES; k++) {
-            double t = (bord_couche[k] - x) / ux;
-            if (t > EPSILON_GEOM && t < d) d = t;
-        }
-        for (int k = 1; k < NB_FE; k++) {   //bords des tranches du fer
-            double t = (FE_X0 + k*DX_FE - x) / ux;
-            if (t > EPSILON_GEOM && t < d) d = t;
+
+        //couches et tranches : seulement dans la bande de la porte
+        //on y entre forcément par y = +-20, x = 40 ou x = 45, qui sont dans lig_x / lig_y
+        if (fabs(y) <= DEMI_PORTE && x >= bord_couche[0] - 1.0 && x <= FE_X1 + 1.0) {
+
+            for (int k = 0; k <= NB_COUCHES; k++) {
+                double t = (bord_couche[k] - x)*iux;
+                if (t > EPSILON_GEOM && t < d) d = t;
+            }
+
+            //prochain bord de tranche dans le fer, calculé directement
+            if (x >= FE_X0 && x <= FE_X1) {
+                int b = (int)((x - FE_X0)/DX_FE);
+                double xb = FE_X0 + (b + (ux > 0.0))*DX_FE;
+                double t = (xb - x)*iux;
+                if (t <= EPSILON_GEOM) {   //neutron pile sur un bord : on prend le suivant
+                    xb += (ux > 0.0) ? DX_FE : -DX_FE;
+                    t = (xb - x)*iux;
+                }
+                //45 et 55 sont déjà dans lig_x, on ne garde que les bords intérieurs
+                if (xb > FE_X0 && xb < FE_X1 && t > EPSILON_GEOM && t < d) d = t;
+            }
         }
     }
+
     if (uy != 0.0) {
+        double iuy = 1.0/uy;
         for (size_t i = 0; i < sizeof lig_y / sizeof *lig_y; i++) {
-            double t = (lig_y[i] - y) / uy;
+            double t = (lig_y[i] - y)*iuy;
             if (t > EPSILON_GEOM && t < d) d = t;
         }
     }
@@ -340,7 +359,7 @@ double Sigma_init(double E, const Materiau *m, const Isotope *iso, double Sig[NB
         Sig[k][1] = N * sigma_interp_b(&iso[k].cap, E, b) * BARN;
 
         double A = masse_iso[k]/M_NEUTRON;
-        if (Ex_iso[k] > 0.0 && E >= Ex_iso[k]*(A + 1.0)/A)
+        if (E >= Ex_iso[k]*(A + 1.0)/A)
             Sig[k][2] = N * sigma_interp_b(&iso[k].ine, E, b) * BARN;
 
         Sig[k][3] = N * sigma_interp_b(&iso[k].alpha, E, b) * BARN;
@@ -378,20 +397,18 @@ int type_inter(double p, double Sigma_iso[5]) {
 #define KT    0.0253   // eV, kT à 293 K
 #define E_TH  0.1      // eV, environ 4kT : en dessous le neutron est thermique
 
-//diffusion isotrope dans le centre de masse (syllabus PHYS-H406, eq. VII.1, VII.3, VII.7)
-//Ex = 0 -> elastique ; (u, v) : direction du neutron, tournee de l'angle de deviation
+//diffusion inélastique, Ex = 0 -> élastique
 void diffusion_inelastique(double A, double Ex, double *E, double *u, double *v)
 {
     double kappa = 1.0 - (A + 1.0)*Ex/(A*(*E));
-    if (kappa < 0.0)    //sous le seuil, le niveau ne peut pas être excité
-        kappa = 1.0;    //-> on traite le choc comme élastique
+    if (kappa < 0.0) kappa = 1.0;          //sous le seuil : choc elastique
     double Ap = A*sqrt(kappa);
 
     double mu_c = 2.0*unif() - 1.0;        //cosinus de deviation dans le c.d.m., uniforme
     double d2 = 1.0 + Ap*Ap + 2.0*Ap*mu_c; //(A+1)^2 E'/E
     *E *= d2/((A + 1.0)*(A + 1.0));
 
-    if (*E < E_TH) {    //thermique : énergie tirée dans la maxwellienne (flux), direction isotrope
+    if (*E < E_TH) {                       //neutron thermique : maxwellienne, direction isotrope
         *E = -KT*log(unif()*unif());
         double phi = 2.0*M_PI*unif();
         *u = cos(phi);

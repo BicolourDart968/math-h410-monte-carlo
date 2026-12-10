@@ -7,15 +7,3 @@ mc
 *_avant*
 *.bak
 *_2026*_*.csv
-
-# LaTeX build files
-*.aux
-*.log
-*.out
-*.toc
-*.fls
-*.fdb_latexmk
-*.synctex.gz
-
-# Python
-__pycache__/
